@@ -1,7 +1,6 @@
 
 "use client";
-
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   Provider,
   TaskType,
@@ -64,8 +63,12 @@ function createWorkload(): WorkloadLine {
   };
 }
 
-export default function WorkloadBuilder() {
-  const [workloads, setWorkloads] = useState<WorkloadLine[]>([
+export default function WorkloadBuilder({
+  importedWorkloads = [],
+}: {
+  importedWorkloads?: WorkloadLine[];
+}) {  const [workloads, setWorkloads] = useState<WorkloadLine[]>([
+  
     {
       id: "initial-workload",
       provider: "OpenAI",
@@ -79,7 +82,7 @@ export default function WorkloadBuilder() {
       batchEligiblePercent: 0,
     },
   ]);
-
+const importedIds = useRef(new Set<string>());
   const [hydrated, setHydrated] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -112,6 +115,25 @@ export default function WorkloadBuilder() {
       JSON.stringify({ workloads })
     );
   }, [workloads, hydrated]);
+  useEffect(() => {
+  if (!hydrated || importedWorkloads.length === 0) return;
+
+  const newWorkloads = importedWorkloads.filter(
+    (workload) => !importedIds.current.has(workload.id)
+  );
+
+  if (newWorkloads.length === 0) return;
+
+  newWorkloads.forEach((workload) => {
+    importedIds.current.add(workload.id);
+  });
+
+  setWorkloads((current) => [...current, ...newWorkloads]);
+
+  setMessage(
+    `${newWorkloads.length} AI workload(s) added successfully.`
+  );
+}, [hydrated, importedWorkloads]);
 
   function updateWorkload(
     id: string,
