@@ -40,7 +40,7 @@ export const extractedWorkloadSchema = z.object({
 });
 
 export const aiIntakeResponseSchema = z.object({
-  workloads: z.array(extractedWorkloadSchema).min(1).max(10),
+ workloads: z.array(extractedWorkloadSchema).max(10),
 });
 
 export const aiIntakeRequestSchema = z.object({

@@ -1,5 +1,6 @@
 
 "use client";
+
 import { useEffect, useRef, useState } from "react";
 import type {
   Provider,
@@ -65,10 +66,12 @@ function createWorkload(): WorkloadLine {
 
 export default function WorkloadBuilder({
   importedWorkloads = [],
+  onCalculate,
 }: {
   importedWorkloads?: WorkloadLine[];
-}) {  const [workloads, setWorkloads] = useState<WorkloadLine[]>([
-  
+  onCalculate: (workloads: WorkloadLine[]) => void;
+}) {
+  const [workloads, setWorkloads] = useState<WorkloadLine[]>([
     {
       id: "initial-workload",
       provider: "OpenAI",
@@ -82,31 +85,42 @@ export default function WorkloadBuilder({
       batchEligiblePercent: 0,
     },
   ]);
-const importedIds = useRef(new Set<string>());
+
+  const importedIds = useRef(new Set<string>());
   const [hydrated, setHydrated] = useState(false);
   const [message, setMessage] = useState("");
 
-  // Restore saved workloads after page loads
+  // Restore saved workloads after component mounts.
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+    let cancelled = false;
 
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        const result = workloadFormSchema.safeParse(parsed);
+    queueMicrotask(() => {
+      if (cancelled) return;
 
-        if (result.success) {
-          setWorkloads(result.data.workloads);
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+
+        if (saved) {
+          const parsed: unknown = JSON.parse(saved);
+          const result = workloadFormSchema.safeParse(parsed);
+
+          if (result.success) {
+            setWorkloads(result.data.workloads);
+          }
         }
+      } catch {
+        console.error("Could not restore saved workloads");
       }
-    } catch {
-      console.error("Could not restore saved workloads");
-    }
 
-    setHydrated(true);
+      setHydrated(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // Persist workloads whenever they change
+  // Persist workloads after restoration.
   useEffect(() => {
     if (!hydrated) return;
 
@@ -115,25 +129,37 @@ const importedIds = useRef(new Set<string>());
       JSON.stringify({ workloads })
     );
   }, [workloads, hydrated]);
+
+  // Import AI-extracted workloads once.
   useEffect(() => {
-  if (!hydrated || importedWorkloads.length === 0) return;
+    if (!hydrated || importedWorkloads.length === 0) return;
 
-  const newWorkloads = importedWorkloads.filter(
-    (workload) => !importedIds.current.has(workload.id)
-  );
+    let cancelled = false;
 
-  if (newWorkloads.length === 0) return;
+    queueMicrotask(() => {
+      if (cancelled) return;
 
-  newWorkloads.forEach((workload) => {
-    importedIds.current.add(workload.id);
-  });
+      const newWorkloads = importedWorkloads.filter(
+        (workload) => !importedIds.current.has(workload.id)
+      );
 
-  setWorkloads((current) => [...current, ...newWorkloads]);
+      if (newWorkloads.length === 0) return;
 
-  setMessage(
-    `${newWorkloads.length} AI workload(s) added successfully.`
-  );
-}, [hydrated, importedWorkloads]);
+      newWorkloads.forEach((workload) => {
+        importedIds.current.add(workload.id);
+      });
+
+      setWorkloads((current) => [...current, ...newWorkloads]);
+
+      setMessage(
+        `${newWorkloads.length} AI workload(s) added successfully.`
+      );
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, importedWorkloads]);
 
   function updateWorkload(
     id: string,
@@ -170,9 +196,10 @@ const importedIds = useRef(new Set<string>());
 
   function saveWorkload() {
     if (workloads.some((workload) => !workload.model.trim())) {
-  setMessage("Please enter a model for every workload.");
-  return;
-}
+      setMessage("Please enter a model for every workload.");
+      return;
+    }
+
     const result = workloadFormSchema.safeParse({
       workloads,
     });
@@ -193,8 +220,41 @@ const importedIds = useRef(new Set<string>());
     setMessage("Workload saved successfully!");
   }
 
+  // Validate and send workloads to the results dashboard.
+  function calculateResults() {
+    if (workloads.length === 0) {
+      setMessage("Please add at least one workload.");
+      return;
+    }
+
+    if (workloads.some((workload) => !workload.model.trim())) {
+      setMessage("Please enter a model for every workload.");
+      return;
+    }
+
+    const result = workloadFormSchema.safeParse({
+      workloads,
+    });
+
+    if (!result.success) {
+      setMessage(
+        result.error.issues[0]?.message ??
+          "Please check your workload details."
+      );
+      return;
+    }
+
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(result.data)
+    );
+
+    setMessage("");
+    onCalculate(result.data.workloads);
+  }
+
   return (
-    <main className="min-h-screen bg-slate-950 px-4 py-10 text-white">
+    <section className="min-h-screen bg-slate-950 px-4 py-10 text-white">
       <div className="mx-auto max-w-4xl">
         <div className="mb-8">
           <p className="text-sm font-semibold text-cyan-400">
@@ -393,9 +453,17 @@ const importedIds = useRef(new Set<string>());
           <button
             type="button"
             onClick={saveWorkload}
-            className="rounded-xl bg-cyan-500 px-5 py-3 font-semibold text-slate-950 hover:bg-cyan-400"
+            className="rounded-xl border border-slate-700 px-5 py-3 font-medium hover:bg-slate-800"
           >
             Save workload
+          </button>
+
+          <button
+            type="button"
+            onClick={calculateResults}
+            className="rounded-xl bg-cyan-500 px-5 py-3 font-semibold text-slate-950 hover:bg-cyan-400"
+          >
+            Calculate Results →
           </button>
         </div>
 
@@ -413,7 +481,7 @@ const importedIds = useRef(new Set<string>());
           browser only. No account is required.
         </p>
       </div>
-    </main>
+    </section>
   );
 }
 

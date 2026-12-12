@@ -272,7 +272,7 @@ export default function AIWorkloadIntake({
       />
 
       <div className="mt-2 flex justify-between text-xs text-slate-500">
-        <span>Don't include API keys or confidential information.</span>
+        <span>Don&apos;t include API keys or confidential information.</span>
         <span>{description.length}/4000</span>
       </div>
 

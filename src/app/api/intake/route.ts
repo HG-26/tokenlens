@@ -1,3 +1,4 @@
+
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
@@ -7,7 +8,14 @@ import {
   aiIntakeResponseSchema,
 } from "@/schemas/ai-intake";
 
-//export const runtime = "nodejs";
+import {
+  checkIpRateLimit,
+  isSecurityConfigured,
+  MAX_OUTPUT_TOKENS,
+  reserveDailyBudget,
+  settleDailyBudget,
+} from "@/lib/security/llm-budget";
+
 
 const outputJsonSchema = {
   type: "object",
@@ -22,14 +30,8 @@ const outputJsonSchema = {
           provider: {
             type: ["string", "null"],
             enum: [
-              "OpenAI",
-              "Anthropic",
-              "Google",
-              "Mistral",
-              "DeepSeek",
-              "Groq",
-              "Together",
-              null,
+              "OpenAI", "Anthropic", "Google", "Mistral",
+              "DeepSeek", "Groq", "Together", null,
             ],
           },
           model: { type: ["string", "null"] },
@@ -39,30 +41,19 @@ const outputJsonSchema = {
           taskType: {
             type: ["string", "null"],
             enum: [
-              "chat",
-              "classification_extraction",
-              "summarisation",
-              "code_generation",
-              "rag_qa",
-              "agentic_multi_step",
-              null,
+              "chat", "classification_extraction", "summarisation",
+              "code_generation", "rag_qa", "agentic_multi_step", null,
             ],
           },
           qualityRequirement: {
             type: ["string", "null"],
             enum: [
-              "must_stay_frontier",
-              "good_enough",
-              "cheapest_that_works",
-              null,
+              "must_stay_frontier", "good_enough",
+              "cheapest_that_works", null,
             ],
           },
-          repeatedPrefixPercent: {
-            type: ["number", "null"],
-          },
-          batchEligiblePercent: {
-            type: ["number", "null"],
-          },
+          repeatedPrefixPercent: { type: ["number", "null"] },
+          batchEligiblePercent: { type: ["number", "null"] },
           inferredFields: {
             type: "array",
             items: { type: "string" },
@@ -73,17 +64,11 @@ const outputJsonSchema = {
           },
         },
         required: [
-          "provider",
-          "model",
-          "requestsPerMonth",
-          "inputTokensPerRequest",
-          "outputTokensPerRequest",
-          "taskType",
-          "qualityRequirement",
-          "repeatedPrefixPercent",
-          "batchEligiblePercent",
-          "inferredFields",
-          "missingFields",
+          "provider", "model", "requestsPerMonth",
+          "inputTokensPerRequest", "outputTokensPerRequest",
+          "taskType", "qualityRequirement",
+          "repeatedPrefixPercent", "batchEligiblePercent",
+          "inferredFields", "missingFields",
         ],
       },
     },
@@ -145,13 +130,94 @@ export async function POST(request: Request) {
       );
     }
 
+    // The budget rates below are specifically for GPT-4.1 mini.
+    const model = process.env.OPENAI_MODEL || "gpt-4.1-mini";
+
+    if (model !== "gpt-4.1-mini") {
+      return NextResponse.json(
+        { error: "Budget pricing is not configured for this AI model." },
+        { status: 503 }
+      );
+    }
+
+    // Fail closed if Redis is unavailable or not configured.
+    if (!isSecurityConfigured()) {
+      return NextResponse.json(
+        { error: "AI protection is not configured. Please use the manual form." },
+        { status: 503 }
+      );
+    }
+
+    const forwardedFor = request.headers.get("x-forwarded-for");
+    const ip =
+      forwardedFor?.split(",")[0]?.trim() ||
+      request.headers.get("x-real-ip");
+
+    if (!ip) {
+      return NextResponse.json(
+        { error: "Unable to verify request origin. Please use the manual form." },
+        { status: 503 }
+      );
+    }
+
+    let rateLimitResult;
+
+    try {
+      rateLimitResult = await checkIpRateLimit(ip);
+    } catch (error) {
+      console.error("IP rate-limit service error:", error);
+
+      return NextResponse.json(
+        { error: "AI protection is temporarily unavailable." },
+        { status: 503 }
+      );
+    }
+
+    if (!rateLimitResult.success) {
+      return NextResponse.json(
+        { error: "Too many requests. Please try again later." },
+        { status: 429 }
+      );
+    }
+
     const { description } = requestValidation.data;
+
+    // UTF-8 byte count is a conservative upper bound for token count.
+    // Include instructions, schema, description and an extra safety margin.
+    const encoder = new TextEncoder();
+
+    const maximumInputTokens =
+      encoder.encode(systemPrompt).length +
+      encoder.encode(description).length +
+      encoder.encode(JSON.stringify(outputJsonSchema)).length +
+      1024;
+
+    let reservation;
+
+    try {
+      reservation = await reserveDailyBudget(maximumInputTokens);
+    } catch (error) {
+      console.error("Daily budget service error:", error);
+
+      return NextResponse.json(
+        { error: "AI budget protection is temporarily unavailable." },
+        { status: 503 }
+      );
+    }
+
+    if (!reservation) {
+      return NextResponse.json(
+        { error: "The daily AI processing budget has been reached. Please use the manual form or try again tomorrow." },
+        { status: 429 }
+      );
+    }
 
     const response = await openai.responses.create(
       {
-        model: process.env.OPENAI_MODEL || "gpt-4.1-mini",
+        model,
         instructions: systemPrompt,
         input: description,
+        max_output_tokens: MAX_OUTPUT_TOKENS,
         text: {
           format: {
             type: "json_schema",
@@ -163,13 +229,27 @@ export async function POST(request: Request) {
       },
       {
         timeout: 25_000,
-        maxRetries: 1,
+        maxRetries: 0,
       }
     );
 
+    // Settle against actual provider-reported usage.
+    // If usage is missing or settlement fails, retain the reservation.
+    if (response.usage) {
+      try {
+        await settleDailyBudget(
+          reservation,
+          response.usage.input_tokens,
+          response.usage.output_tokens
+        );
+      } catch (error) {
+        console.error("Budget settlement error:", error);
+      }
+    }
+
     if (!response.output_text) {
       return NextResponse.json(
-        { error: "AI returned an empty response. Please try again or use the manual form." },
+        { error: "AI returned an empty response. Please use the manual form." },
         { status: 502 }
       );
     }
