@@ -9,6 +9,7 @@ import type {
   WorkloadLine,
 } from "@/types/workload";
 import { workloadFormSchema } from "@/schemas/workload";
+import { getModelsByProvider } from "@/lib/pricing/model-catalog";
 
 const STORAGE_KEY = "tokenlens-workloads";
 
@@ -177,6 +178,22 @@ export default function WorkloadBuilder({
     setMessage("");
   }
 
+  function updateProvider(id: string, provider: Provider) {
+    setWorkloads((current) =>
+      current.map((workload) =>
+        workload.id === id
+          ? {
+              ...workload,
+              provider,
+              model: "",
+            }
+          : workload
+      )
+    );
+
+    setMessage("");
+  }
+
   function addWorkload() {
     setWorkloads((current) => [
       ...current,
@@ -196,7 +213,7 @@ export default function WorkloadBuilder({
 
   function saveWorkload() {
     if (workloads.some((workload) => !workload.model.trim())) {
-      setMessage("Please enter a model for every workload.");
+      setMessage("Please select a model for every workload.");
       return;
     }
 
@@ -228,7 +245,7 @@ export default function WorkloadBuilder({
     }
 
     if (workloads.some((workload) => !workload.model.trim())) {
-      setMessage("Please enter a model for every workload.");
+      setMessage("Please select a model for every workload.");
       return;
     }
 
@@ -298,10 +315,9 @@ export default function WorkloadBuilder({
                   <select
                     value={workload.provider}
                     onChange={(e) =>
-                      updateWorkload(
+                      updateProvider(
                         workload.id,
-                        "provider",
-                        e.target.value
+                        e.target.value as Provider
                       )
                     }
                     className={inputClass}
@@ -315,7 +331,7 @@ export default function WorkloadBuilder({
                 </Field>
 
                 <Field label="Current model">
-                  <input
+                  <select
                     value={workload.model}
                     onChange={(e) =>
                       updateWorkload(
@@ -324,9 +340,18 @@ export default function WorkloadBuilder({
                         e.target.value
                       )
                     }
-                    placeholder="Enter model ID or name"
                     className={inputClass}
-                  />
+                  >
+                    <option value="">Select a model</option>
+
+                    {getModelsByProvider(workload.provider).map(
+                      (model) => (
+                        <option key={model.id} value={model.id}>
+                          {model.name}
+                        </option>
+                      )
+                    )}
+                  </select>
                 </Field>
 
                 <NumberField

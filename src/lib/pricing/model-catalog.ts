@@ -33,6 +33,7 @@ const MISTRAL_PRICING = "https://docs.mistral.ai/inference/pricing";
 const DEEPSEEK_PRICING =
   "https://api-docs.deepseek.com/quick_start/pricing/";
 const TOGETHER_PRICING = "https://www.together.ai/pricing";
+const GROQ_PRICING = "https://console.groq.com/docs/models";
 
 export const MODEL_CATALOG: ModelPricing[] = [
   // --------------------------------------------------
@@ -294,6 +295,37 @@ export const MODEL_CATALOG: ModelPricing[] = [
     outputPricePerMillion: 1.2,
     cachedInputPricePerMillion: 0.006,
     sourceUrl: TOGETHER_PRICING,
+  },
+
+  // --------------------------------------------------
+  // GROQ
+  // --------------------------------------------------
+
+  {
+    id: "openai/gpt-oss-120b",
+    name: "GPT-OSS 120B",
+    provider: "Groq",
+    tier: "flagship",
+    inputPricePerMillion: 0.33,
+    outputPricePerMillion: 0.71,
+    batchInputPricePerMillion: 0.165,
+    batchOutputPricePerMillion: 0.355,
+    sourceUrl: GROQ_PRICING,
+    pricingNotes:
+      "Production model. Batch API pricing is 50% lower than synchronous pricing.",
+  },
+  {
+    id: "openai/gpt-oss-20b",
+    name: "GPT-OSS 20B",
+    provider: "Groq",
+    tier: "mid",
+    inputPricePerMillion: 0.17,
+    outputPricePerMillion: 0.36,
+    batchInputPricePerMillion: 0.085,
+    batchOutputPricePerMillion: 0.18,
+    sourceUrl: GROQ_PRICING,
+    pricingNotes:
+      "Production model. Batch API pricing is 50% lower than synchronous pricing.",
   },
 ];
 
