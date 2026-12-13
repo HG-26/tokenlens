@@ -8,7 +8,7 @@ const createWorkload = (
 ): WorkloadLine => ({
   id: "routing-test",
   provider: "OpenAI",
-  model: "GPT-6.2 Astra",
+  model: "	GPT-6 Astra",
   requestsPerMonth: 10_000,
   inputTokensPerRequest: 1_000,
   outputTokensPerRequest: 500,

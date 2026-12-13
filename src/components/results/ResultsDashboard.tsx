@@ -1,13 +1,19 @@
 
 "use client";
 
+import { useState, type FormEvent } from "react";
+
 import {
   calculateCombinedOptimization,
   type CombinedOptimizationResult,
 } from "@/lib/pricing/combined-optimizer";
-import { calculateRoutingRecommendations } from "@/lib/pricing/routing-engine";
+
+import {
+  calculateRoutingRecommendations,
+  type RoutingResult,
+} from "@/lib/pricing/routing-engine";
+
 import type { WorkloadLine } from "@/types/workload";
-import type { RoutingResult } from "@/lib/pricing/routing-engine";
 
 interface ResultsDashboardProps {
   workloads: WorkloadLine[];
@@ -23,6 +29,15 @@ const formatUsd = (value: number) =>
 export default function ResultsDashboard({
   workloads,
 }: ResultsDashboardProps) {
+  const [email, setEmail] = useState("");
+  const [companyName, setCompanyName] = useState("");
+  const [leadStatus, setLeadStatus] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [isSharing, setIsSharing] = useState(false);
+  const [shareStatus, setShareStatus] = useState("");
+  const [shareUrl, setShareUrl] = useState("");
+
   let result: CombinedOptimizationResult;
 
   try {
@@ -64,18 +79,9 @@ export default function ResultsDashboard({
   const totalSavings = result.totalMonthlySavingsUsd;
 
   const savingsLevers = [
-    {
-      label: "Model routing",
-      amount: result.routingSavingsUsd,
-    },
-    {
-      label: "Prompt caching",
-      amount: result.cacheSavingsUsd,
-    },
-    {
-      label: "Batch processing",
-      amount: result.batchSavingsUsd,
-    },
+    { label: "Model routing", amount: result.routingSavingsUsd },
+    { label: "Prompt caching", amount: result.cacheSavingsUsd },
+    { label: "Batch processing", amount: result.batchSavingsUsd },
   ];
 
   const totalLeverSavings = savingsLevers.reduce(
@@ -85,6 +91,129 @@ export default function ResultsDashboard({
 
   const isHighSavings = result.annualSavingsUsd >= 12000;
   const isLowSavings = result.annualSavingsUsd < 600;
+
+  async function handleShareReport() {
+    if (isSharing) return;
+
+    setIsSharing(true);
+    setShareStatus("");
+    setShareUrl("");
+
+    try {
+      const response = await fetch("/api/reports", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          baselineMonthlyCostUsd: result.baselineMonthlyCostUsd,
+          optimizedMonthlyCostUsd: result.optimizedMonthlyCostUsd,
+          monthlySavingsUsd: result.totalMonthlySavingsUsd,
+          annualSavingsUsd: result.annualSavingsUsd,
+          workloads: workloads.map((workload) => ({
+            provider: workload.provider,
+            model: workload.model,
+            requestsPerMonth: workload.requestsPerMonth,
+            inputTokensPerRequest: workload.inputTokensPerRequest,
+            outputTokensPerRequest: workload.outputTokensPerRequest,
+          })),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to create public report.");
+      }
+
+      const publicUrl = `${window.location.origin}/report/${data.reportId}`;
+
+      setShareUrl(publicUrl);
+
+      try {
+        await navigator.clipboard.writeText(publicUrl);
+        setShareStatus("Public report created! Link copied to clipboard.");
+      } catch {
+        setShareStatus(
+          "Public report created! Copy the link shown below."
+        );
+      }
+    } catch (error) {
+      setShareStatus(
+        error instanceof Error
+          ? error.message
+          : "Unable to create public report."
+      );
+    } finally {
+      setIsSharing(false);
+    }
+  }
+
+  async function handleLeadSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (isSubmitting) return;
+
+    setIsSubmitting(true);
+    setLeadStatus("");
+
+    try {
+      const leadResponse = await fetch("/api/leads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          companyName: companyName.trim() || undefined,
+          monthlySavingsUsd: result.totalMonthlySavingsUsd,
+          annualSavingsUsd: result.annualSavingsUsd,
+          workloads,
+        }),
+      });
+
+      const leadData = await leadResponse.json();
+
+      if (!leadResponse.ok) {
+        throw new Error(leadData.error || "Unable to save your results.");
+      }
+
+      const emailResponse = await fetch("/api/leads/report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          monthlySavingsUsd: result.totalMonthlySavingsUsd,
+          annualSavingsUsd: result.annualSavingsUsd,
+          workloads: workloads.map((workload) => ({
+            provider: workload.provider,
+            model: workload.model,
+          })),
+        }),
+      });
+
+      const emailData = await emailResponse.json();
+
+      if (!emailResponse.ok) {
+        setLeadStatus(
+          `Results saved successfully, but email could not be sent: ${
+            emailData.error || "Please try again."
+          }`
+        );
+      } else {
+        setLeadStatus("Results saved and report emailed successfully!");
+      }
+
+      setEmail("");
+      setCompanyName("");
+    } catch (error) {
+      setLeadStatus(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong. Please try again."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
   return (
     <section
@@ -97,10 +226,7 @@ export default function ResultsDashboard({
           TOKENLENS / ANALYSIS
         </p>
 
-        <h2
-          id="results-heading"
-          className="mt-2 text-3xl font-bold"
-        >
+        <h2 id="results-heading" className="mt-2 text-3xl font-bold">
           Your optimization results
         </h2>
 
@@ -132,6 +258,62 @@ export default function ResultsDashboard({
         />
       </div>
 
+      {/* Share report */}
+      <div className="rounded-2xl border border-cyan-800/70 bg-slate-900 p-6">
+        <h3 className="text-xl font-semibold">
+          Share your optimization report
+        </h3>
+
+        <p className="mt-2 text-sm text-slate-400">
+          Create a public link to your results. Your email and
+          company name will not be included.
+        </p>
+
+        <button
+          type="button"
+          onClick={handleShareReport}
+          disabled={isSharing}
+          className="mt-5 rounded-lg bg-cyan-500 px-5 py-3 font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {isSharing ? "Creating Report..." : "Share Report"}
+        </button>
+
+        {shareStatus && (
+          <p
+            role="status"
+            aria-live="polite"
+            className="mt-3 text-sm text-cyan-300"
+          >
+            {shareStatus}
+          </p>
+        )}
+
+        {shareUrl && (
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+            <input
+              type="text"
+              readOnly
+              value={shareUrl}
+              aria-label="Public report URL"
+              className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-200"
+            />
+
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard.writeText(shareUrl).then(
+                  () => setShareStatus("Link copied to clipboard!"),
+                  () => setShareStatus("Please copy the link manually.")
+                );
+              }}
+              className="rounded-lg border border-slate-700 px-5 py-3 text-sm font-medium hover:bg-slate-800"
+            >
+              Copy Link
+            </button>
+          </div>
+        )}
+      </div>
+
       {/* Savings status */}
       {isHighSavings && (
         <div className="rounded-xl border border-cyan-800 bg-cyan-950/30 p-5">
@@ -139,7 +321,7 @@ export default function ResultsDashboard({
             Significant savings opportunity
           </h3>
           <p className="mt-2 text-sm text-slate-300">
-            Your estimated annual savings exceed $1,000.
+            Your estimated monthly savings exceed $1,000.
             This workload may deserve a deeper cost review.
           </p>
         </div>
@@ -151,7 +333,7 @@ export default function ResultsDashboard({
             Your workload is already relatively efficient
           </h3>
           <p className="mt-2 text-sm text-slate-400">
-            Estimated annual savings are below $50.
+            Estimated monthly savings are below $50.
             Avoid forcing optimizations that may reduce quality
             without meaningful cost benefits.
           </p>
@@ -207,9 +389,7 @@ export default function ResultsDashboard({
             return (
               <div key={lever.label}>
                 <div className="mb-2 flex justify-between gap-4 text-sm">
-                  <span className="text-slate-300">
-                    {lever.label}
-                  </span>
+                  <span className="text-slate-300">{lever.label}</span>
                   <span className="font-medium">
                     {formatUsd(lever.amount)}
                   </span>
@@ -250,9 +430,7 @@ export default function ResultsDashboard({
               className="rounded-xl border border-slate-800 p-4"
             >
               <div className="flex flex-wrap justify-between gap-3">
-                <h4 className="font-medium">
-                  Workload {index + 1}
-                </h4>
+                <h4 className="font-medium">Workload {index + 1}</h4>
 
                 <span className="text-sm font-semibold text-cyan-300">
                   {formatUsd(line.totalSavingsUsd)} saved/month
@@ -260,26 +438,11 @@ export default function ResultsDashboard({
               </div>
 
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                <Detail
-                  label="Current model"
-                  value={line.originalModel}
-                />
-                <Detail
-                  label="Optimized model"
-                  value={line.optimizedModel}
-                />
-                <Detail
-                  label="Current cost"
-                  value={formatUsd(line.baselineCostUsd)}
-                />
-                <Detail
-                  label="Optimized cost"
-                  value={formatUsd(line.optimizedCostUsd)}
-                />
-                <Detail
-                  label="Savings"
-                  value={`${line.savingsPercent}%`}
-                />
+                <Detail label="Current model" value={line.originalModel} />
+                <Detail label="Optimized model" value={line.optimizedModel} />
+                <Detail label="Current cost" value={formatUsd(line.baselineCostUsd)} />
+                <Detail label="Optimized cost" value={formatUsd(line.optimizedCostUsd)} />
+                <Detail label="Savings" value={`${line.savingsPercent}%`} />
                 <Detail
                   label="Routing / Cache / Batch"
                   value={[
@@ -355,6 +518,83 @@ export default function ResultsDashboard({
             );
           })}
         </div>
+      </div>
+
+      {/* Lead capture */}
+      <div className="rounded-2xl border border-cyan-800/70 bg-slate-900 p-6">
+        <h3 className="text-xl font-semibold">
+          Save your optimization results
+        </h3>
+
+        <p className="mt-2 text-sm text-slate-400">
+          Enter your email to save your results and workload
+          summary for future reference.
+        </p>
+
+        <form onSubmit={handleLeadSubmit} className="mt-6 space-y-4">
+          <div>
+            <label
+              htmlFor="lead-email"
+              className="mb-2 block text-sm font-medium text-slate-300"
+            >
+              Work email
+            </label>
+
+            <input
+              id="lead-email"
+              type="email"
+              required
+              maxLength={254}
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="you@company.com"
+              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none focus:border-cyan-500"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="lead-company"
+              className="mb-2 block text-sm font-medium text-slate-300"
+            >
+              Company name (optional)
+            </label>
+
+            <input
+              id="lead-company"
+              type="text"
+              maxLength={120}
+              value={companyName}
+              onChange={(event) => setCompanyName(event.target.value)}
+              placeholder="Your company"
+              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none focus:border-cyan-500"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="w-full rounded-lg bg-cyan-500 px-5 py-3 font-semibold text-slate-950 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+          >
+            {isSubmitting ? "Saving & Sending..." : "Save & Email My Report"}
+          </button>
+
+          {leadStatus && (
+            <p
+              role="status"
+              aria-live="polite"
+              className="text-sm text-cyan-300"
+            >
+              {leadStatus}
+            </p>
+          )}
+
+          <p className="text-xs text-slate-500">
+            Your email and company name are stored securely
+            for this results request. They are not included
+            in the public report.
+          </p>
+        </form>
       </div>
 
       {/* Assumptions */}

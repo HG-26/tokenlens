@@ -13,12 +13,10 @@ export interface ModelPricing {
   inputPricePerMillion: number;
   outputPricePerMillion: number;
 
-  // Optional provider-specific pricing
   cachedInputPricePerMillion?: number;
   batchInputPricePerMillion?: number;
   batchOutputPricePerMillion?: number;
 
-  // Time-dependent pricing (DeepSeek)
   peakInputPricePerMillion?: number;
   peakOutputPricePerMillion?: number;
   peakCachedInputPricePerMillion?: number;
@@ -27,23 +25,14 @@ export interface ModelPricing {
   pricingNotes?: string;
 }
 
-const OPENAI_PRICING =
-  "https://platform.openai.com/pricing";
-
+const OPENAI_PRICING = "https://platform.openai.com/pricing";
 const ANTHROPIC_PRICING =
   "https://platform.claude.com/docs/en/about-claude/pricing";
-
-const GOOGLE_PRICING =
-  "https://ai.google.dev/gemini-api/docs/pricing";
-
-const MISTRAL_PRICING =
-  "https://docs.mistral.ai/inference/pricing";
-
+const GOOGLE_PRICING = "https://ai.google.dev/gemini-api/docs/pricing";
+const MISTRAL_PRICING = "https://docs.mistral.ai/inference/pricing";
 const DEEPSEEK_PRICING =
   "https://api-docs.deepseek.com/quick_start/pricing/";
-
-const TOGETHER_PRICING =
-  "https://www.together.ai/pricing";
+const TOGETHER_PRICING = "https://www.together.ai/pricing";
 
 export const MODEL_CATALOG: ModelPricing[] = [
   // --------------------------------------------------
@@ -51,24 +40,24 @@ export const MODEL_CATALOG: ModelPricing[] = [
   // --------------------------------------------------
 
   {
-    id: "gpt-6.2-astra",
-    name: "GPT-6.2 Astra",
+    id: "gpt-6-astra",
+    name: "GPT-6 Astra",
     provider: "OpenAI",
     tier: "flagship",
-    inputPricePerMillion: 8,
-    outputPricePerMillion: 40,
-    cachedInputPricePerMillion: 0.4,
+    inputPricePerMillion: 5,
+    outputPricePerMillion: 25,
+    cachedInputPricePerMillion: 0.5,
     sourceUrl: OPENAI_PRICING,
     pricingNotes: "Standard short-context pricing.",
   },
   {
-    id: "gpt-6.2-sol",
-    name: "GPT-6.2 Sol",
+    id: "gpt-6.1-sol",
+    name: "GPT-6.1 Sol",
     provider: "OpenAI",
     tier: "mid",
-    inputPricePerMillion: 2,
-    outputPricePerMillion: 10,
-    cachedInputPricePerMillion: 0.1,
+    inputPricePerMillion: 1,
+    outputPricePerMillion: 5,
+    cachedInputPricePerMillion: 0.05,
     sourceUrl: OPENAI_PRICING,
     pricingNotes: "Standard short-context pricing.",
   },
@@ -81,6 +70,7 @@ export const MODEL_CATALOG: ModelPricing[] = [
     outputPricePerMillion: 2.5,
     cachedInputPricePerMillion: 0.025,
     sourceUrl: OPENAI_PRICING,
+    pricingNotes: "Standard short-context pricing.",
   },
   {
     id: "gpt-6-luna",
@@ -91,6 +81,19 @@ export const MODEL_CATALOG: ModelPricing[] = [
     outputPricePerMillion: 0.25,
     cachedInputPricePerMillion: 0.005,
     sourceUrl: OPENAI_PRICING,
+    pricingNotes: "Standard short-context pricing.",
+  },
+  {
+    id: "gpt-4.1-mini",
+    name: "GPT-4.1 mini",
+    provider: "OpenAI",
+    tier: "small",
+    inputPricePerMillion: 0.4,
+    outputPricePerMillion: 1.6,
+    cachedInputPricePerMillion: 0.1,
+    sourceUrl: OPENAI_PRICING,
+    pricingNotes:
+      "Legacy model pricing. Verify current API availability before production use.",
   },
 
   // --------------------------------------------------
@@ -144,7 +147,8 @@ export const MODEL_CATALOG: ModelPricing[] = [
     batchInputPricePerMillion: 0.05,
     batchOutputPricePerMillion: 0.25,
     sourceUrl: ANTHROPIC_PRICING,
-    pricingNotes: "Pricing shown for prompts up to 100K tokens. Higher rates apply above 100K.",
+    pricingNotes:
+      "Rates shown for prompts up to 100K tokens. Higher rates apply above 100K.",
   },
 
   // --------------------------------------------------
@@ -152,41 +156,40 @@ export const MODEL_CATALOG: ModelPricing[] = [
   // --------------------------------------------------
 
   {
-    id: "gemini-3.1-pro-preview",
-    name: "Gemini 3.1 Pro Preview",
+    id: "gemini-3.8-flash",
+    name: "Gemini 3.8 Flash",
     provider: "Google",
     tier: "flagship",
-    inputPricePerMillion: 2,
-    outputPricePerMillion: 12,
-    cachedInputPricePerMillion: 0.2,
-    batchInputPricePerMillion: 1,
-    batchOutputPricePerMillion: 6,
+    inputPricePerMillion: 0.75,
+    outputPricePerMillion: 3.75,
+    cachedInputPricePerMillion: 0.075,
     sourceUrl: GOOGLE_PRICING,
-    pricingNotes: "Pricing for prompts up to 200K tokens.",
-  },
-  {
-    id: "gemini-3-flash-preview",
-    name: "Gemini 3 Flash Preview",
-    provider: "Google",
-    tier: "mid",
-    inputPricePerMillion: 0.5,
-    outputPricePerMillion: 3,
-    cachedInputPricePerMillion: 0.05,
-    batchInputPricePerMillion: 0.25,
-    batchOutputPricePerMillion: 1.5,
-    sourceUrl: GOOGLE_PRICING,
+    pricingNotes:
+      "Standard pricing through December 31, 2026. Prices change January 1, 2027.",
   },
   {
     id: "gemini-3.1-flash-lite",
     name: "Gemini 3.1 Flash-Lite",
     provider: "Google",
-    tier: "small",
+    tier: "mid",
     inputPricePerMillion: 0.25,
     outputPricePerMillion: 1.5,
     cachedInputPricePerMillion: 0.025,
     batchInputPricePerMillion: 0.125,
     batchOutputPricePerMillion: 0.75,
     sourceUrl: GOOGLE_PRICING,
+    pricingNotes: "Standard text pricing.",
+  },
+  {
+    id: "gemini-3.5-flash-lite",
+    name: "Gemini 3.5 Flash-Lite",
+    provider: "Google",
+    tier: "small",
+    inputPricePerMillion: 0.3,
+    outputPricePerMillion: 2.5,
+    cachedInputPricePerMillion: 0.03,
+    sourceUrl: GOOGLE_PRICING,
+    pricingNotes: "Standard pricing.",
   },
 
   // --------------------------------------------------
@@ -240,7 +243,8 @@ export const MODEL_CATALOG: ModelPricing[] = [
     peakOutputPricePerMillion: 3.96,
     peakCachedInputPricePerMillion: 0.044,
     sourceUrl: DEEPSEEK_PRICING,
-    pricingNotes: "Base rates are off-peak. Peak rates apply during provider-defined UTC hours.",
+    pricingNotes:
+      "Off-peak rates. Peak rates apply during provider-defined UTC hours.",
   },
   {
     id: "deepseek-flash",
@@ -254,7 +258,8 @@ export const MODEL_CATALOG: ModelPricing[] = [
     peakOutputPricePerMillion: 1.2,
     peakCachedInputPricePerMillion: 0.006,
     sourceUrl: DEEPSEEK_PRICING,
-    pricingNotes: "Base rates are off-peak. Peak rates apply during provider-defined UTC hours.",
+    pricingNotes:
+      "Off-peak rates. Peak rates apply during provider-defined UTC hours.",
   },
 
   // --------------------------------------------------
@@ -281,12 +286,13 @@ export const MODEL_CATALOG: ModelPricing[] = [
     sourceUrl: TOGETHER_PRICING,
   },
   {
-    id: "qwen3.5-9b",
-    name: "Qwen3.5 9B",
+    id: "deepseek-v4.1-flash-together",
+    name: "DeepSeek V4.1 Flash (Together)",
     provider: "Together",
     tier: "small",
-    inputPricePerMillion: 0.17,
-    outputPricePerMillion: 0.25,
+    inputPricePerMillion: 0.3,
+    outputPricePerMillion: 1.2,
+    cachedInputPricePerMillion: 0.006,
     sourceUrl: TOGETHER_PRICING,
   },
 ];
@@ -302,7 +308,11 @@ export function getModelsByProvider(provider: Provider) {
 }
 
 export function getModelById(modelId: string) {
+  const normalizedId = modelId.trim().toLowerCase();
+
   return MODEL_CATALOG.find(
-    (model) => model.id === modelId
+    (model) =>
+      model.id.toLowerCase() === normalizedId ||
+      model.name.trim().toLowerCase() === normalizedId
   );
 }

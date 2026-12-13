@@ -16,6 +16,56 @@ import {
   settleDailyBudget,
 } from "@/lib/security/llm-budget";
 
+const MAX_BODY_SIZE = 16 * 1024; // 16 KB
+
+async function readJsonBody(request: Request): Promise<unknown> {
+  const contentLength = Number(request.headers.get("content-length"));
+
+  if (Number.isFinite(contentLength) && contentLength > MAX_BODY_SIZE) {
+    throw new Error("BODY_TOO_LARGE");
+  }
+
+  if (!request.body) {
+    throw new Error("INVALID_JSON");
+  }
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalSize = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+
+      if (done) break;
+
+      totalSize += value.byteLength;
+
+      if (totalSize > MAX_BODY_SIZE) {
+        await reader.cancel();
+        throw new Error("BODY_TOO_LARGE");
+      }
+
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const combined = new Uint8Array(totalSize);
+  let offset = 0;
+
+  for (const chunk of chunks) {
+    combined.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  try {
+    return JSON.parse(new TextDecoder().decode(combined));
+  } catch {
+    throw new Error("INVALID_JSON");
+  }
+}
 
 const outputJsonSchema = {
   type: "object",
@@ -118,7 +168,24 @@ export async function POST(request: Request) {
       );
     }
 
-    const body: unknown = await request.json();
+    let body: unknown;
+
+    try {
+      body = await readJsonBody(request);
+    } catch (error) {
+      if (error instanceof Error && error.message === "BODY_TOO_LARGE") {
+        return NextResponse.json(
+          { error: "Request body is too large. Maximum size is 16 KB." },
+          { status: 413 }
+        );
+      }
+
+      return NextResponse.json(
+        { error: "Invalid JSON request body." },
+        { status: 400 }
+      );
+    }
+
     const requestValidation = aiIntakeRequestSchema.safeParse(body);
 
     if (!requestValidation.success) {
@@ -130,7 +197,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // The budget rates below are specifically for GPT-4.1 mini.
     const model = process.env.OPENAI_MODEL || "gpt-4.1-mini";
 
     if (model !== "gpt-4.1-mini") {
@@ -140,7 +206,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // Fail closed if Redis is unavailable or not configured.
     if (!isSecurityConfigured()) {
       return NextResponse.json(
         { error: "AI protection is not configured. Please use the manual form." },
@@ -182,8 +247,6 @@ export async function POST(request: Request) {
 
     const { description } = requestValidation.data;
 
-    // UTF-8 byte count is a conservative upper bound for token count.
-    // Include instructions, schema, description and an extra safety margin.
     const encoder = new TextEncoder();
 
     const maximumInputTokens =
@@ -233,8 +296,6 @@ export async function POST(request: Request) {
       }
     );
 
-    // Settle against actual provider-reported usage.
-    // If usage is missing or settlement fails, retain the reservation.
     if (response.usage) {
       try {
         await settleDailyBudget(

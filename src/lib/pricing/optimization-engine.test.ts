@@ -42,12 +42,12 @@ describe("calculateOptimization", () => {
     const result = calculateOptimization([
       createWorkload({
         provider: "Google",
-        model: "Gemini 3 Flash Preview",
+        model: "Gemini 3.1 Flash-Lite",
         batchEligiblePercent: 100,
       }),
     ]);
 
-    expect(result.batchSavingsUsd).toBe(10);
+    expect(result.batchSavingsUsd).toBe(5);
     expect(result.cacheSavingsUsd).toBe(0);
   });
 
@@ -55,14 +55,14 @@ describe("calculateOptimization", () => {
     const result = calculateOptimization([
       createWorkload({
         provider: "Google",
-        model: "Gemini 3 Flash Preview",
+        model: "Gemini 3.1 Flash-Lite",
         repeatedPrefixPercent: 50,
         batchEligiblePercent: 100,
       }),
     ]);
 
     expect(result.cacheSavingsUsd).toBe(0);
-    expect(result.batchSavingsUsd).toBe(10);
+    expect(result.batchSavingsUsd).toBe(5);
   });
 
   it("does not invent caching savings when cached pricing is missing", () => {
