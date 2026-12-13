@@ -4,8 +4,28 @@ import { Resend } from "resend";
 import { z } from "zod";
 import { Redis } from "@upstash/redis";
 import { Ratelimit } from "@upstash/ratelimit";
+import { getClientIp } from "@/lib/security/client-ip";
 
-const MAX_BODY_SIZE = 16 * 1024; // 16 KB
+const MAX_BODY_SIZE = 16 * 1024;
+
+const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
+const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+
+const redis =
+  redisUrl && redisToken
+    ? new Redis({
+        url: redisUrl,
+        token: redisToken,
+      })
+    : null;
+
+const emailLimiter = redis
+  ? new Ratelimit({
+      redis,
+      limiter: Ratelimit.slidingWindow(5, "1 h"),
+      prefix: "tokenlens:email:ip",
+    })
+  : null;
 
 async function readJsonBody(request: Request): Promise<unknown> {
   const contentLength = Number(request.headers.get("content-length"));
@@ -89,9 +109,7 @@ const escapeHtml = (value: string) =>
 
 export async function POST(request: NextRequest) {
   try {
-    const ip =
-      request.headers.get("x-real-ip")?.trim() ||
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+    const ip = getClientIp(request);
 
     if (!ip) {
       return NextResponse.json(
@@ -100,30 +118,27 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
-    const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
-
-    if (!redisUrl || !redisToken) {
+    if (!emailLimiter) {
       return NextResponse.json(
         { error: "Email service security is not configured." },
         { status: 503 }
       );
     }
 
-    const redis = new Redis({
-      url: redisUrl,
-      token: redisToken,
-    });
+    let rateLimitResult;
 
-    const emailLimiter = new Ratelimit({
-      redis,
-      limiter: Ratelimit.slidingWindow(5, "1 h"),
-      prefix: "tokenlens:email:ip",
-    });
+    try {
+      rateLimitResult = await emailLimiter.limit(ip);
+    } catch (error) {
+      console.error("Email rate-limit service error:", error);
 
-    const { success } = await emailLimiter.limit(ip);
+      return NextResponse.json(
+        { error: "Email protection is temporarily unavailable." },
+        { status: 503 }
+      );
+    }
 
-    if (!success) {
+    if (!rateLimitResult.success) {
       return NextResponse.json(
         { error: "Too many email requests. Please try again later." },
         { status: 429 }

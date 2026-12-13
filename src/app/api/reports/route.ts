@@ -4,6 +4,7 @@ import { z } from "zod";
 import { Redis } from "@upstash/redis";
 import { Ratelimit } from "@upstash/ratelimit";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
+import { getClientIp } from "@/lib/security/client-ip";
 
 const MAX_BODY_SIZE = 16 * 1024; // 16 KB
 
@@ -93,9 +94,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const ip =
-      request.headers.get("x-real-ip")?.trim() ||
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+   const ip = getClientIp(request);
 
     if (!ip || ip === "unknown") {
       return NextResponse.json(
@@ -104,8 +103,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { success } = await reportLimiter.limit(ip);
+  let success: boolean;
 
+try {
+  ({ success } = await reportLimiter.limit(ip));
+} catch (error) {
+  console.error("Report rate limiter failed:", error);
+
+  return NextResponse.json(
+    { error: "Report service is temporarily unavailable." },
+    { status: 503 }
+  );
+}
     if (!success) {
       return NextResponse.json(
         { error: "Too many report requests. Please try again later." },

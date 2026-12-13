@@ -55,6 +55,27 @@ redis.call("SET", KEYS[1], updated, "KEEPTTL")
 return updated
 `;
 
+const releaseScript = `
+local currentValue = redis.call("GET", KEYS[1])
+
+if not currentValue then
+  return 0
+end
+
+local current = tonumber(currentValue)
+local reserved = tonumber(ARGV[1])
+
+local updated = math.max(0, current - reserved)
+
+if updated == 0 then
+  redis.call("DEL", KEYS[1])
+else
+  redis.call("SET", KEYS[1], updated, "KEEPTTL")
+end
+
+return updated
+`;
+
 export function isSecurityConfigured() {
   return Boolean(redis && rateLimiter);
 }
@@ -88,6 +109,20 @@ export async function reserveDailyBudget(
   return Number(result) === 1
     ? { amount, key }
     : null;
+}
+
+export async function releaseDailyBudget(
+  reservation: { amount: number; key: string }
+) {
+  if (!redis) {
+    throw new Error("Redis is not configured.");
+  }
+
+  await redis.eval(
+    releaseScript,
+    [reservation.key],
+    [reservation.amount]
+  );
 }
 
 export async function settleDailyBudget(

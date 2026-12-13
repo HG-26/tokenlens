@@ -13,10 +13,13 @@ import {
   isSecurityConfigured,
   MAX_OUTPUT_TOKENS,
   reserveDailyBudget,
+  releaseDailyBudget,
   settleDailyBudget,
 } from "@/lib/security/llm-budget";
 
-const MAX_BODY_SIZE = 16 * 1024; // 16 KB
+import { getClientIp } from "@/lib/security/client-ip";
+
+const MAX_BODY_SIZE = 16 * 1024;
 
 async function readJsonBody(request: Request): Promise<unknown> {
   const contentLength = Number(request.headers.get("content-length"));
@@ -213,11 +216,8 @@ export async function POST(request: Request) {
       );
     }
 
-    const forwardedFor = request.headers.get("x-forwarded-for");
-    const ip =
-      forwardedFor?.split(",")[0]?.trim() ||
-      request.headers.get("x-real-ip");
-
+ const ip = getClientIp(request);
+ 
     if (!ip) {
       return NextResponse.json(
         { error: "Unable to verify request origin. Please use the manual form." },
@@ -246,7 +246,6 @@ export async function POST(request: Request) {
     }
 
     const { description } = requestValidation.data;
-
     const encoder = new TextEncoder();
 
     const maximumInputTokens =
@@ -270,32 +269,51 @@ export async function POST(request: Request) {
 
     if (!reservation) {
       return NextResponse.json(
-        { error: "The daily AI processing budget has been reached. Please use the manual form or try again tomorrow." },
+        {
+          error: "The daily AI processing budget has been reached. Please use the manual form or try again tomorrow.",
+        },
         { status: 429 }
       );
     }
 
-    const response = await openai.responses.create(
-      {
-        model,
-        instructions: systemPrompt,
-        input: description,
-        max_output_tokens: MAX_OUTPUT_TOKENS,
-        text: {
-          format: {
-            type: "json_schema",
-            name: "tokenlens_workload_extraction",
-            strict: true,
-            schema: outputJsonSchema,
+    // Release the reserved budget if the OpenAI request fails.
+    let response;
+
+    try {
+      response = await openai.responses.create(
+        {
+          model,
+          instructions: systemPrompt,
+          input: description,
+          max_output_tokens: MAX_OUTPUT_TOKENS,
+          text: {
+            format: {
+              type: "json_schema",
+              name: "tokenlens_workload_extraction",
+              strict: true,
+              schema: outputJsonSchema,
+            },
           },
         },
-      },
-      {
-        timeout: 25_000,
-        maxRetries: 0,
+        {
+          timeout: 25_000,
+          maxRetries: 0,
+        }
+      );
+    } catch (error) {
+      try {
+        await releaseDailyBudget(reservation);
+      } catch (releaseError) {
+        console.error(
+          "Failed to release OpenAI budget reservation:",
+          releaseError
+        );
       }
-    );
 
+      throw error;
+    }
+
+    // Settle the reservation using actual usage.
     if (response.usage) {
       try {
         await settleDailyBudget(
@@ -334,7 +352,9 @@ export async function POST(request: Request) {
       outputValidation.data.workloads.length === 0
     ) {
       return NextResponse.json(
-        { error: "We could not identify a valid workload. Please add it manually or describe it differently." },
+        {
+          error: "We could not identify a valid workload. Please add it manually or describe it differently.",
+        },
         { status: 422 }
       );
     }
@@ -351,7 +371,9 @@ export async function POST(request: Request) {
     console.error("AI intake error:", error);
 
     return NextResponse.json(
-      { error: "AI intake is temporarily unavailable. You can continue with the manual form." },
+      {
+        error: "AI intake is temporarily unavailable. You can continue with the manual form.",
+      },
       { status: 502 }
     );
   }

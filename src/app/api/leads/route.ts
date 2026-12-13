@@ -4,6 +4,7 @@ import { z } from "zod";
 import { Redis } from "@upstash/redis";
 import { Ratelimit } from "@upstash/ratelimit";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
+import { getClientIp } from "@/lib/security/client-ip";
 
 const MAX_BODY_SIZE = 16 * 1024; // 16 KB
 
@@ -106,10 +107,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const ip =
-      request.headers.get("x-real-ip")?.trim() ||
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-
+  const ip = getClientIp(request);
     if (!ip || ip === "unknown") {
       return NextResponse.json(
         { error: "Unable to identify request source." },
