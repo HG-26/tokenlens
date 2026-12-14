@@ -38,7 +38,7 @@ describe("calculateOptimization", () => {
     expect(result.optimizedMonthlyCostUsd).toBe(1.525);
   });
 
-  it("calculates batch savings", () => {
+  it("does not invent batch savings when batch pricing is unavailable", () => {
     const result = calculateOptimization([
       createWorkload({
         provider: "Google",
@@ -47,11 +47,14 @@ describe("calculateOptimization", () => {
       }),
     ]);
 
-    expect(result.batchSavingsUsd).toBe(5);
+    expect(result.batchSavingsUsd).toBe(0);
     expect(result.cacheSavingsUsd).toBe(0);
+    expect(result.optimizedMonthlyCostUsd).toBe(
+      result.baselineMonthlyCostUsd
+    );
   });
 
-  it("does not apply caching to batch traffic", () => {
+  it("does not apply caching or batch savings without batch pricing", () => {
     const result = calculateOptimization([
       createWorkload({
         provider: "Google",
@@ -62,7 +65,10 @@ describe("calculateOptimization", () => {
     ]);
 
     expect(result.cacheSavingsUsd).toBe(0);
-    expect(result.batchSavingsUsd).toBe(5);
+    expect(result.batchSavingsUsd).toBe(0);
+    expect(result.optimizedMonthlyCostUsd).toBe(
+      result.baselineMonthlyCostUsd
+    );
   });
 
   it("does not invent caching savings when cached pricing is missing", () => {
