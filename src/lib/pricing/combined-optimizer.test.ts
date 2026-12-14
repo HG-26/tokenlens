@@ -8,7 +8,7 @@ const createWorkload = (
 ): WorkloadLine => ({
   id: "combined-test",
   provider: "OpenAI",
-  model: "	GPT-6 Astra",
+  model: "GPT-6 Astra",
   requestsPerMonth: 10_000,
   inputTokensPerRequest: 1_000,
   outputTokensPerRequest: 500,
@@ -82,5 +82,76 @@ describe("calculateCombinedOptimization", () => {
     ]);
 
     expect(result.totalMonthlySavingsUsd).toBeGreaterThanOrEqual(0);
+  });
+
+  it("keeps committed capacity disabled by default", () => {
+    const result = calculateCombinedOptimization([
+      createWorkload(),
+    ]);
+
+    expect(result.committedCapacitySavingsUsd).toBe(0);
+    expect(result.breakdown[0].committedCapacitySavingsUsd).toBe(0);
+  });
+
+  it("does not apply committed capacity discount when disabled", () => {
+    const result = calculateCombinedOptimization(
+      [createWorkload()],
+      { committedCapacityEnabled: false }
+    );
+
+    expect(result.committedCapacitySavingsUsd).toBe(0);
+  });
+
+  it("applies an assumed 20% discount when committed capacity is enabled", () => {
+    const normalResult = calculateCombinedOptimization([
+      createWorkload(),
+    ]);
+
+    const committedResult = calculateCombinedOptimization(
+      [createWorkload()],
+      { committedCapacityEnabled: true }
+    );
+
+    expect(committedResult.committedCapacitySavingsUsd).toBeGreaterThan(0);
+
+    expect(committedResult.committedCapacitySavingsUsd).toBeCloseTo(
+      normalResult.optimizedMonthlyCostUsd * 0.2,
+      2
+    );
+  });
+
+  it("reduces optimized cost by exactly the committed capacity savings", () => {
+    const normalResult = calculateCombinedOptimization([
+      createWorkload(),
+    ]);
+
+    const committedResult = calculateCombinedOptimization(
+      [createWorkload()],
+      { committedCapacityEnabled: true }
+    );
+
+    expect(committedResult.optimizedMonthlyCostUsd).toBeCloseTo(
+      normalResult.optimizedMonthlyCostUsd -
+        committedResult.committedCapacitySavingsUsd,
+      2
+    );
+  });
+
+  it("keeps total savings consistent after committed capacity is enabled", () => {
+    const result = calculateCombinedOptimization(
+      [createWorkload()],
+      { committedCapacityEnabled: true }
+    );
+
+    expect(result.totalMonthlySavingsUsd).toBeCloseTo(
+      result.baselineMonthlyCostUsd -
+        result.optimizedMonthlyCostUsd,
+      2
+    );
+
+    expect(result.annualSavingsUsd).toBeCloseTo(
+      result.totalMonthlySavingsUsd * 12,
+      2
+    );
   });
 });

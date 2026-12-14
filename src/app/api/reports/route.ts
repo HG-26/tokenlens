@@ -62,6 +62,10 @@ const reportSchema = z.object({
   optimizedMonthlyCostUsd: z.number().finite().min(0),
   monthlySavingsUsd: z.number().finite().min(0),
   annualSavingsUsd: z.number().finite().min(0),
+
+  committedCapacityEnabled: z.boolean().default(false),
+  committedCapacitySavingsUsd: z.number().finite().min(0).default(0),
+
   workloads: z.array(
     z.object({
       provider: z.string().max(50),
@@ -94,7 +98,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-   const ip = getClientIp(request);
+    const ip = getClientIp(request);
 
     if (!ip || ip === "unknown") {
       return NextResponse.json(
@@ -103,18 +107,19 @@ export async function POST(request: NextRequest) {
       );
     }
 
-  let success: boolean;
+    let success: boolean;
 
-try {
-  ({ success } = await reportLimiter.limit(ip));
-} catch (error) {
-  console.error("Report rate limiter failed:", error);
+    try {
+      ({ success } = await reportLimiter.limit(ip));
+    } catch (error) {
+      console.error("Report rate limiter failed:", error);
 
-  return NextResponse.json(
-    { error: "Report service is temporarily unavailable." },
-    { status: 503 }
-  );
-}
+      return NextResponse.json(
+        { error: "Report service is temporarily unavailable." },
+        { status: 503 }
+      );
+    }
+
     if (!success) {
       return NextResponse.json(
         { error: "Too many report requests. Please try again later." },
@@ -159,6 +164,7 @@ try {
 
     if (error) {
       console.error("Report save failed:", error.message);
+
       return NextResponse.json(
         { error: "Unable to create public report." },
         { status: 500 }

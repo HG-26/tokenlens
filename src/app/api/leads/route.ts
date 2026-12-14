@@ -6,7 +6,7 @@ import { Ratelimit } from "@upstash/ratelimit";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { getClientIp } from "@/lib/security/client-ip";
 
-const MAX_BODY_SIZE = 16 * 1024; // 16 KB
+const MAX_BODY_SIZE = 16 * 1024;
 
 async function readJsonBody(request: Request): Promise<unknown> {
   const contentLength = Number(request.headers.get("content-length"));
@@ -62,6 +62,10 @@ const leadSchema = z.object({
   companyName: z.string().trim().max(120).optional(),
   monthlySavingsUsd: z.number().finite().min(0).max(1_000_000),
   annualSavingsUsd: z.number().finite().min(0).max(12_000_000),
+
+  committedCapacityEnabled: z.boolean().default(false),
+  committedCapacitySavingsUsd: z.number().finite().min(0).default(0),
+
   workloads: z.array(
     z.object({
       id: z.string().max(100),
@@ -107,7 +111,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-  const ip = getClientIp(request);
+    const ip = getClientIp(request);
+
     if (!ip || ip === "unknown") {
       return NextResponse.json(
         { error: "Unable to identify request source." },
@@ -115,7 +120,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { success } = await leadLimiter.limit(ip);
+    let success: boolean;
+
+    try {
+      ({ success } = await leadLimiter.limit(ip));
+    } catch (error) {
+      console.error("Lead rate limiter failed:", error);
+
+      return NextResponse.json(
+        { error: "Lead service is temporarily unavailable." },
+        { status: 503 }
+      );
+    }
 
     if (!success) {
       return NextResponse.json(
@@ -156,6 +172,8 @@ export async function POST(request: NextRequest) {
       companyName,
       monthlySavingsUsd,
       annualSavingsUsd,
+      committedCapacityEnabled,
+      committedCapacitySavingsUsd,
       workloads,
     } = parsed.data;
 
@@ -166,11 +184,14 @@ export async function POST(request: NextRequest) {
       company_name: companyName || null,
       monthly_savings_usd: monthlySavingsUsd,
       annual_savings_usd: annualSavingsUsd,
+      committed_capacity_enabled: committedCapacityEnabled,
+      committed_capacity_savings_usd: committedCapacitySavingsUsd,
       workload_snapshot: workloads,
     });
 
     if (error) {
       console.error("Lead database insertion failed:", error.message);
+
       return NextResponse.json(
         { error: "Unable to save your information right now." },
         { status: 500 }
@@ -183,6 +204,7 @@ export async function POST(request: NextRequest) {
     );
   } catch (error) {
     console.error("Lead API error:", error);
+
     return NextResponse.json(
       { error: "An unexpected server error occurred." },
       { status: 500 }

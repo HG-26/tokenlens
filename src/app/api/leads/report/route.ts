@@ -80,6 +80,10 @@ const reportSchema = z.object({
   email: z.string().trim().email().max(254),
   monthlySavingsUsd: z.number().finite().min(0).max(1_000_000),
   annualSavingsUsd: z.number().finite().min(0).max(12_000_000),
+
+  committedCapacityEnabled: z.boolean().default(false),
+  committedCapacitySavingsUsd: z.number().finite().min(0).default(0),
+
   workloads: z.array(
     z.object({
       provider: z.string().min(1).max(50),
@@ -183,8 +187,14 @@ export async function POST(request: NextRequest) {
 
     const resend = new Resend(apiKey);
 
-    const { email, monthlySavingsUsd, annualSavingsUsd, workloads } =
-      parsed.data;
+    const {
+      email,
+      monthlySavingsUsd,
+      annualSavingsUsd,
+      committedCapacityEnabled,
+      committedCapacitySavingsUsd,
+      workloads,
+    } = parsed.data;
 
     const workloadRows = workloads
       .map(
@@ -200,6 +210,23 @@ export async function POST(request: NextRequest) {
         `
       )
       .join("");
+
+    const committedCapacitySection = committedCapacityEnabled
+      ? `
+        <div style="margin-top:16px;padding:18px;background:#ecfeff;border-radius:12px;">
+          <p style="margin:0;color:#0e7490;">Committed capacity savings (assumed 20%)</p>
+          <h2 style="margin-bottom:0;">${formatUsd(committedCapacitySavingsUsd)}/month</h2>
+          <p style="font-size:12px;color:#64748b;">
+            Additional estimated savings from committed capacity.
+            This is an assignment assumption, not a guaranteed provider discount.
+          </p>
+        </div>
+      `
+      : `
+        <p style="margin-top:16px;color:#64748b;font-size:13px;">
+          Committed capacity optimization was not enabled for this report.
+        </p>
+      `;
 
     const { error } = await resend.emails.send({
       from:
@@ -218,6 +245,8 @@ export async function POST(request: NextRequest) {
             <p>Estimated annual savings</p>
             <h2>${formatUsd(annualSavingsUsd)}</h2>
           </div>
+
+          ${committedCapacitySection}
 
           <h3>Your workloads</h3>
           <table style="width:100%;border-collapse:collapse;text-align:left;">

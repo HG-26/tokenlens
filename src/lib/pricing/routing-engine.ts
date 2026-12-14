@@ -13,6 +13,7 @@ export interface RoutingRecommendation {
   monthlyCostUsd: number;
   monthlySavingsUsd: number;
   savingsPercent: number;
+  tradeoff: string;
 }
 
 export interface RoutingResult {
@@ -61,6 +62,19 @@ function isQualityCompatible(
   }
 
   return true;
+}
+
+function getTradeoff(tier: ModelPricing["tier"]): string {
+  switch (tier) {
+    case "flagship":
+      return "Higher-cost option with the strongest capability tier in this catalog. Better suited when complex reasoning or quality is a priority.";
+
+    case "mid":
+      return "Balances cost and capability. Lower cost than flagship models, but may have less headroom for complex tasks.";
+
+    case "small":
+      return "Lowest-cost tier, suitable for simpler and repetitive tasks. May be less capable on complex tasks, so validate output quality before switching.";
+  }
 }
 
 function calculateMonthlyCost(
@@ -120,10 +134,12 @@ export function calculateRoutingRecommendations(
       .filter((candidate) => {
         if (candidate.id === currentModel.id) return false;
 
-        if (!isQualityCompatible(
-          candidate,
-          workload.qualityRequirement
-        )) {
+        if (
+          !isQualityCompatible(
+            candidate,
+            workload.qualityRequirement
+          )
+        ) {
           return false;
         }
 
@@ -164,6 +180,7 @@ export function calculateRoutingRecommendations(
           savingsPercent: roundUsd(
             (savings / currentCost) * 100
           ),
+          tradeoff: getTradeoff(candidate.tier),
         };
       })
       .sort(

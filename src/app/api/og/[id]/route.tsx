@@ -6,6 +6,8 @@ import { z } from "zod";
 const reportSchema = z.object({
   monthlySavingsUsd: z.number().finite(),
   annualSavingsUsd: z.number().finite(),
+  committedCapacityEnabled: z.boolean().default(false),
+  committedCapacitySavingsUsd: z.number().finite().min(0).default(0),
 });
 
 export async function GET(
@@ -36,7 +38,12 @@ export async function GET(
     return new Response("Invalid report data", { status: 404 });
   }
 
-  const { monthlySavingsUsd, annualSavingsUsd } = parsed.data;
+  const {
+    monthlySavingsUsd,
+    annualSavingsUsd,
+    committedCapacityEnabled,
+    committedCapacitySavingsUsd,
+  } = parsed.data;
 
   const money = (value: number) =>
     new Intl.NumberFormat("en-US", {
@@ -107,6 +114,20 @@ export async function GET(
         >
           Annual savings: {money(annualSavingsUsd)}
         </div>
+
+        {committedCapacityEnabled && (
+          <div
+            style={{
+              display: "flex",
+              fontSize: 23,
+              color: "#22d3ee",
+              marginTop: 18,
+            }}
+          >
+            Committed capacity savings:{" "}
+            {money(committedCapacitySavingsUsd)}/month
+          </div>
+        )}
       </div>
     ),
     { width: 1200, height: 630 }

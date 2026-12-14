@@ -11,6 +11,10 @@ const reportSchema = z.object({
   optimizedMonthlyCostUsd: z.number(),
   monthlySavingsUsd: z.number(),
   annualSavingsUsd: z.number(),
+
+  committedCapacityEnabled: z.boolean().default(false),
+  committedCapacitySavingsUsd: z.number().min(0).default(0),
+
   workloads: z.array(
     z.object({
       provider: z.string(),
@@ -62,8 +66,7 @@ export async function generateMetadata({
   const title = `Save ${formatUsd(report.monthlySavingsUsd)}/month with TokenLens`;
   const description = `See how this AI workload can save ${formatUsd(report.annualSavingsUsd)} annually.`;
 
-  const imageUrl = `/api/og/${id}`;
-
+  const imageUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/og/${id}`;
   return {
     title,
     description,
@@ -71,7 +74,14 @@ export async function generateMetadata({
       title,
       description,
       type: "website",
-      images: [{ url: imageUrl, width: 1200, height: 630, alt: "TokenLens savings report" }],
+      images: [
+        {
+          url: imageUrl,
+          width: 1200,
+          height: 630,
+          alt: "TokenLens savings report",
+        },
+      ],
     },
     twitter: {
       card: "summary_large_image",
@@ -126,6 +136,41 @@ export default async function PublicReportPage({
           ))}
         </section>
 
+        <section className="mt-8 rounded-xl border border-slate-800 bg-slate-900 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold">
+                Committed capacity
+              </h2>
+              <p className="mt-1 text-sm text-slate-400">
+                Assumed flat 20% discount on remaining optimized spending.
+              </p>
+            </div>
+
+            <span
+              className={`rounded-full px-3 py-1 text-sm font-medium ${
+                report.committedCapacityEnabled
+                  ? "bg-emerald-500/10 text-emerald-400"
+                  : "bg-slate-800 text-slate-400"
+              }`}
+            >
+              {report.committedCapacityEnabled ? "Enabled" : "Disabled"}
+            </span>
+          </div>
+
+          <p className="mt-4 text-2xl font-bold">
+            {formatUsd(report.committedCapacitySavingsUsd)}
+            <span className="ml-2 text-sm font-normal text-slate-400">
+              additional monthly savings
+            </span>
+          </p>
+
+          <p className="mt-2 text-xs text-slate-500">
+            This is an estimate based on an assignment assumption, not a
+            guaranteed provider discount.
+          </p>
+        </section>
+
         <section className="mt-10">
           <h2 className="text-xl font-semibold">Workload breakdown</h2>
 
@@ -140,9 +185,18 @@ export default async function PublicReportPage({
                 </h3>
 
                 <div className="mt-3 grid gap-2 text-sm text-slate-400 sm:grid-cols-3">
-                  <p>Requests/month: {workload.requestsPerMonth.toLocaleString()}</p>
-                  <p>Input tokens/request: {workload.inputTokensPerRequest.toLocaleString()}</p>
-                  <p>Output tokens/request: {workload.outputTokensPerRequest.toLocaleString()}</p>
+                  <p>
+                    Requests/month:{" "}
+                    {workload.requestsPerMonth.toLocaleString()}
+                  </p>
+                  <p>
+                    Input tokens/request:{" "}
+                    {workload.inputTokensPerRequest.toLocaleString()}
+                  </p>
+                  <p>
+                    Output tokens/request:{" "}
+                    {workload.outputTokensPerRequest.toLocaleString()}
+                  </p>
                 </div>
               </div>
             ))}

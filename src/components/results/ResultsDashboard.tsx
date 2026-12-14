@@ -38,10 +38,20 @@ export default function ResultsDashboard({
   const [shareStatus, setShareStatus] = useState("");
   const [shareUrl, setShareUrl] = useState("");
 
+  const [committedCapacityEnabled, setCommittedCapacityEnabled] =
+    useState(false);
+
+  const [alertEmail, setAlertEmail] = useState("");
+  const [alertStatus, setAlertStatus] = useState("");
+  const [isAlertSubmitting, setIsAlertSubmitting] = useState(false);
+  const [hasAlertSubscription, setHasAlertSubscription] = useState(false);
+
   let result: CombinedOptimizationResult;
 
   try {
-    result = calculateCombinedOptimization(workloads);
+    result = calculateCombinedOptimization(workloads, {
+      committedCapacityEnabled,
+    });
   } catch (error) {
     const message =
       error instanceof Error
@@ -82,6 +92,10 @@ export default function ResultsDashboard({
     { label: "Model routing", amount: result.routingSavingsUsd },
     { label: "Prompt caching", amount: result.cacheSavingsUsd },
     { label: "Batch processing", amount: result.batchSavingsUsd },
+    {
+      label: "Committed capacity (20%)",
+      amount: result.committedCapacitySavingsUsd,
+    },
   ];
 
   const totalLeverSavings = savingsLevers.reduce(
@@ -89,8 +103,10 @@ export default function ResultsDashboard({
     0
   );
 
-  const isHighSavings = result.annualSavingsUsd >= 12000;
-  const isLowSavings = result.annualSavingsUsd < 600;
+  const isHighSavings =
+    result.baselineMonthlyCostUsd - result.optimizedMonthlyCostUsd > 1000;
+
+  const isLowSavings = totalSavings < 50;
 
   async function handleShareReport() {
     if (isSharing) return;
@@ -110,6 +126,9 @@ export default function ResultsDashboard({
           optimizedMonthlyCostUsd: result.optimizedMonthlyCostUsd,
           monthlySavingsUsd: result.totalMonthlySavingsUsd,
           annualSavingsUsd: result.annualSavingsUsd,
+          committedCapacityEnabled,
+          committedCapacitySavingsUsd:
+            result.committedCapacitySavingsUsd,
           workloads: workloads.map((workload) => ({
             provider: workload.provider,
             model: workload.model,
@@ -134,9 +153,7 @@ export default function ResultsDashboard({
         await navigator.clipboard.writeText(publicUrl);
         setShareStatus("Public report created! Link copied to clipboard.");
       } catch {
-        setShareStatus(
-          "Public report created! Copy the link shown below."
-        );
+        setShareStatus("Public report created! Copy the link shown below.");
       }
     } catch (error) {
       setShareStatus(
@@ -166,6 +183,9 @@ export default function ResultsDashboard({
           companyName: companyName.trim() || undefined,
           monthlySavingsUsd: result.totalMonthlySavingsUsd,
           annualSavingsUsd: result.annualSavingsUsd,
+          committedCapacityEnabled,
+          committedCapacitySavingsUsd:
+            result.committedCapacitySavingsUsd,
           workloads,
         }),
       });
@@ -183,6 +203,9 @@ export default function ResultsDashboard({
           email,
           monthlySavingsUsd: result.totalMonthlySavingsUsd,
           annualSavingsUsd: result.annualSavingsUsd,
+          committedCapacityEnabled,
+          committedCapacitySavingsUsd:
+            result.committedCapacitySavingsUsd,
           workloads: workloads.map((workload) => ({
             provider: workload.provider,
             model: workload.model,
@@ -215,6 +238,53 @@ export default function ResultsDashboard({
     }
   }
 
+  async function handlePriceAlertSubmit(
+    event: FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault();
+
+    if (isAlertSubmitting || hasAlertSubscription) return;
+
+    setIsAlertSubmitting(true);
+    setAlertStatus("");
+
+    try {
+      const response = await fetch("/api/price-alerts", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: alertEmail.trim(),
+          workloads: workloads.map((workload) => ({
+            provider: workload.provider,
+            model: workload.model,
+          })),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to subscribe to price alerts.");
+      }
+
+      setAlertStatus(
+        data.message || "Your price alert subscription has been saved."
+      );
+      setHasAlertSubscription(true);
+      setAlertEmail("");
+    } catch (error) {
+      setAlertStatus(
+        error instanceof Error
+          ? error.message
+          : "Unable to subscribe. Please try again."
+      );
+    } finally {
+      setIsAlertSubmitting(false);
+    }
+  }
+
   return (
     <section
       id="results"
@@ -236,6 +306,44 @@ export default function ResultsDashboard({
         </p>
       </div>
 
+      {/* Committed Capacity */}
+      <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="text-lg font-semibold">Committed Capacity</h3>
+            <p className="mt-1 text-sm text-slate-400">
+              Apply an assumed 20% discount to your remaining
+              optimized API spending.
+            </p>
+            <p className="mt-2 text-xs text-amber-300">
+              Estimated assumption, not a guaranteed provider discount.
+            </p>
+          </div>
+
+          <label className="flex cursor-pointer items-center gap-3">
+            <span className="text-sm font-medium">
+              {committedCapacityEnabled ? "Enabled" : "Disabled"}
+            </span>
+            <input
+              type="checkbox"
+              checked={committedCapacityEnabled}
+              onChange={(event) =>
+                setCommittedCapacityEnabled(event.target.checked)
+              }
+              aria-label="Enable committed capacity discount"
+              className="h-5 w-5 accent-cyan-400"
+            />
+          </label>
+        </div>
+
+        {committedCapacityEnabled && (
+          <p className="mt-4 text-sm font-medium text-cyan-300">
+            Estimated additional savings:{" "}
+            {formatUsd(result.committedCapacitySavingsUsd)}/month
+          </p>
+        )}
+      </div>
+
       {/* Savings summary */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <SummaryCard
@@ -243,13 +351,11 @@ export default function ResultsDashboard({
           value={formatUsd(result.baselineMonthlyCostUsd)}
           description="Before optimization"
         />
-
         <SummaryCard
           label="Optimized monthly spend"
           value={formatUsd(result.optimizedMonthlyCostUsd)}
           description="After estimated optimizations"
         />
-
         <SummaryCard
           label="Estimated monthly savings"
           value={formatUsd(totalSavings)}
@@ -263,7 +369,6 @@ export default function ResultsDashboard({
         <h3 className="text-xl font-semibold">
           Share your optimization report
         </h3>
-
         <p className="mt-2 text-sm text-slate-400">
           Create a public link to your results. Your email and
           company name will not be included.
@@ -279,11 +384,7 @@ export default function ResultsDashboard({
         </button>
 
         {shareStatus && (
-          <p
-            role="status"
-            aria-live="polite"
-            className="mt-3 text-sm text-cyan-300"
-          >
+          <p role="status" aria-live="polite" className="mt-3 text-sm text-cyan-300">
             {shareStatus}
           </p>
         )}
@@ -297,7 +398,6 @@ export default function ResultsDashboard({
               aria-label="Public report URL"
               className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-slate-200"
             />
-
             <button
               type="button"
               onClick={() => {
@@ -337,15 +437,63 @@ export default function ResultsDashboard({
             Avoid forcing optimizations that may reduce quality
             without meaningful cost benefits.
           </p>
+
+          <div className="mt-5 border-t border-slate-700 pt-5">
+            <h4 className="font-semibold text-cyan-300">
+              Get model price alerts
+            </h4>
+            <p className="mt-2 text-sm text-slate-400">
+              Save your email and selected models for potential future
+              price updates. Automated price notifications are not active yet.
+            </p>
+
+            <form
+              onSubmit={handlePriceAlertSubmit}
+              className="mt-4 flex flex-col gap-3 sm:flex-row"
+            >
+              <label htmlFor="price-alert-email" className="sr-only">
+                Email for price alerts
+              </label>
+              <input
+                id="price-alert-email"
+                type="email"
+                required
+                maxLength={254}
+                value={alertEmail}
+                onChange={(event) => setAlertEmail(event.target.value)}
+                disabled={hasAlertSubscription}
+                placeholder="Enter your email address"
+                className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none focus:border-cyan-500 disabled:opacity-50"
+              />
+              <button
+                type="submit"
+                disabled={isAlertSubmitting || hasAlertSubscription}
+                className="rounded-lg bg-cyan-500 px-5 py-3 font-semibold text-slate-950 hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isAlertSubmitting
+                  ? "Subscribing..."
+                  : hasAlertSubscription
+                    ? "Subscribed"
+                    : "Get Price Alerts"}
+              </button>
+            </form>
+
+            {alertStatus && (
+              <p
+                role="status"
+                aria-live="polite"
+                className="mt-3 text-sm text-cyan-300"
+              >
+                {alertStatus}
+              </p>
+            )}
+          </div>
         </div>
       )}
 
       {/* Cost comparison */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
-        <h3 className="text-lg font-semibold">
-          Monthly cost comparison
-        </h3>
-
+        <h3 className="text-lg font-semibold">Monthly cost comparison</h3>
         <div className="mt-6 space-y-5">
           <CostBar
             label="Current spend"
@@ -356,7 +504,6 @@ export default function ResultsDashboard({
               0.01
             )}
           />
-
           <CostBar
             label="Optimized spend"
             amount={result.optimizedMonthlyCostUsd}
@@ -371,10 +518,7 @@ export default function ResultsDashboard({
 
       {/* Savings contribution */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
-        <h3 className="text-lg font-semibold">
-          Savings contribution
-        </h3>
-
+        <h3 className="text-lg font-semibold">Savings contribution</h3>
         <p className="mt-1 text-sm text-slate-400">
           Estimated monthly savings by optimization lever.
         </p>
@@ -394,7 +538,6 @@ export default function ResultsDashboard({
                     {formatUsd(lever.amount)}
                   </span>
                 </div>
-
                 <div className="h-3 overflow-hidden rounded-full bg-slate-800">
                   <div
                     className="h-full rounded-full bg-cyan-400"
@@ -412,17 +555,13 @@ export default function ResultsDashboard({
         </div>
 
         <p className="mt-5 text-xs text-slate-500">
-          Lever contributions are estimates. Small differences
-          may occur due to rounding.
+          Lever contributions are estimates. Small differences may occur due to rounding.
         </p>
       </div>
 
       {/* Workload breakdown */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
-        <h3 className="text-lg font-semibold">
-          Workload cost breakdown
-        </h3>
-
+        <h3 className="text-lg font-semibold">Workload cost breakdown</h3>
         <div className="mt-5 space-y-4">
           {result.breakdown.map((line, index) => (
             <div
@@ -431,7 +570,6 @@ export default function ResultsDashboard({
             >
               <div className="flex flex-wrap justify-between gap-3">
                 <h4 className="font-medium">Workload {index + 1}</h4>
-
                 <span className="text-sm font-semibold text-cyan-300">
                   {formatUsd(line.totalSavingsUsd)} saved/month
                 </span>
@@ -451,6 +589,10 @@ export default function ResultsDashboard({
                     formatUsd(line.batchSavingsUsd),
                   ].join(" / ")}
                 />
+                <Detail
+                  label="Committed capacity savings"
+                  value={formatUsd(line.committedCapacitySavingsUsd)}
+                />
               </div>
             </div>
           ))}
@@ -462,7 +604,6 @@ export default function ResultsDashboard({
         <h3 className="text-lg font-semibold">
           Alternative model recommendations
         </h3>
-
         <p className="mt-1 text-sm text-slate-400">
           Up to three lower-cost alternatives for each workload,
           based on the current task and quality heuristics.
@@ -470,19 +611,15 @@ export default function ResultsDashboard({
 
         <div className="mt-5 space-y-5">
           {workloads.map((workload, index) => {
-            const recommendations =
-              recommendationMap.get(workload.id) ?? [];
+            const recommendations = recommendationMap.get(workload.id) ?? [];
 
             return (
               <div key={workload.id}>
-                <h4 className="mb-3 font-medium">
-                  Workload {index + 1}
-                </h4>
+                <h4 className="mb-3 font-medium">Workload {index + 1}</h4>
 
                 {recommendations.length === 0 ? (
                   <p className="rounded-lg bg-slate-950 p-4 text-sm text-slate-400">
-                    No cheaper compatible alternatives found
-                    in the current catalog.
+                    No cheaper compatible alternatives found in the current catalog.
                   </p>
                 ) : (
                   <div className="space-y-3">
@@ -500,7 +637,6 @@ export default function ResultsDashboard({
                               {item.provider} · {item.tier}
                             </p>
                           </div>
-
                           <div className="text-right">
                             <p className="font-semibold text-cyan-300">
                               {formatUsd(item.monthlyCostUsd)}/mo
@@ -509,6 +645,15 @@ export default function ResultsDashboard({
                               {item.savingsPercent}% cheaper
                             </p>
                           </div>
+                        </div>
+
+                        <div className="mt-3 rounded-lg bg-slate-950 p-3">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-cyan-300">
+                            Trade-off
+                          </p>
+                          <p className="mt-1 text-sm leading-relaxed text-slate-300">
+                            {item.tradeoff}
+                          </p>
                         </div>
                       </div>
                     ))}
@@ -522,13 +667,9 @@ export default function ResultsDashboard({
 
       {/* Lead capture */}
       <div className="rounded-2xl border border-cyan-800/70 bg-slate-900 p-6">
-        <h3 className="text-xl font-semibold">
-          Save your optimization results
-        </h3>
-
+        <h3 className="text-xl font-semibold">Save your optimization results</h3>
         <p className="mt-2 text-sm text-slate-400">
-          Enter your email to save your results and workload
-          summary for future reference.
+          Enter your email to save your results and workload summary for future reference.
         </p>
 
         <form onSubmit={handleLeadSubmit} className="mt-6 space-y-4">
@@ -539,7 +680,6 @@ export default function ResultsDashboard({
             >
               Work email
             </label>
-
             <input
               id="lead-email"
               type="email"
@@ -559,7 +699,6 @@ export default function ResultsDashboard({
             >
               Company name (optional)
             </label>
-
             <input
               id="lead-company"
               type="text"
@@ -580,19 +719,14 @@ export default function ResultsDashboard({
           </button>
 
           {leadStatus && (
-            <p
-              role="status"
-              aria-live="polite"
-              className="text-sm text-cyan-300"
-            >
+            <p role="status" aria-live="polite" className="text-sm text-cyan-300">
               {leadStatus}
             </p>
           )}
 
           <p className="text-xs text-slate-500">
-            Your email and company name are stored securely
-            for this results request. They are not included
-            in the public report.
+            Your email and company name are stored securely for this results request.
+            They are not included in the public report.
           </p>
         </form>
       </div>
@@ -602,16 +736,14 @@ export default function ResultsDashboard({
         <h3 className="font-semibold text-amber-200">
           Important assumptions and limitations
         </h3>
-
         <ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-slate-300">
           {result.assumptions.map((assumption) => (
             <li key={assumption}>{assumption}</li>
           ))}
         </ul>
-
         <p className="mt-4 text-xs text-slate-400">
-          Results are estimates based on catalog pricing and
-          modeled workload assumptions, not guaranteed production savings.
+          Results are estimates based on catalog pricing and modeled workload
+          assumptions, not guaranteed production savings.
         </p>
       </div>
     </section>
@@ -664,7 +796,6 @@ function CostBar({
         <span className="text-slate-300">{label}</span>
         <span className="font-medium">{formatUsd(amount)}</span>
       </div>
-
       <div className="h-4 overflow-hidden rounded-full bg-slate-800">
         <div
           className="h-full rounded-full bg-cyan-400"
@@ -685,9 +816,7 @@ function Detail({
   return (
     <div>
       <p className="text-xs text-slate-500">{label}</p>
-      <p className="mt-1 break-words text-sm text-slate-200">
-        {value}
-      </p>
+      <p className="mt-1 break-words text-sm text-slate-200">{value}</p>
     </div>
   );
 }

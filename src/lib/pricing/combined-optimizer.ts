@@ -4,6 +4,9 @@ import { MODEL_CATALOG, getModelById } from "./model-catalog";
 import { calculateOptimization } from "./optimization-engine";
 import { calculateRoutingRecommendations } from "./routing-engine";
 
+const COMMITTED_CAPACITY_DISCOUNT = 0.20;
+const ROUTING_SHARE = 0.70;
+
 export interface CombinedLineResult {
   workloadId: string;
   originalModel: string;
@@ -13,6 +16,7 @@ export interface CombinedLineResult {
   routingSavingsUsd: number;
   cacheSavingsUsd: number;
   batchSavingsUsd: number;
+  committedCapacitySavingsUsd: number;
   totalSavingsUsd: number;
   savingsPercent: number;
 }
@@ -25,8 +29,13 @@ export interface CombinedOptimizationResult {
   routingSavingsUsd: number;
   cacheSavingsUsd: number;
   batchSavingsUsd: number;
+  committedCapacitySavingsUsd: number;
   breakdown: CombinedLineResult[];
   assumptions: string[];
+}
+
+export interface CombinedOptimizationOptions {
+  committedCapacityEnabled?: boolean;
 }
 
 const roundUsd = (value: number) =>
@@ -57,11 +66,34 @@ function getBaselineCost(workload: WorkloadLine, modelId: string) {
   );
 }
 
-export function calculateCombinedOptimization(
-  workloads: WorkloadLine[]
-): CombinedOptimizationResult {
-  const routingResults = calculateRoutingRecommendations(workloads);
+function scaleWorkload(
+  workload: WorkloadLine,
+  share: number,
+  modelId: string,
+  provider: string
+): WorkloadLine {
+  const model = getModelById(modelId);
 
+  if (!model) {
+    throw new Error(`Model pricing not found: ${modelId}`);
+  }
+
+  return {
+    ...workload,
+    requestsPerMonth: workload.requestsPerMonth * share,
+    provider: model.provider,
+    model: model.id,
+  };
+}
+
+export function calculateCombinedOptimization(
+  workloads: WorkloadLine[],
+  options: CombinedOptimizationOptions = {}
+): CombinedOptimizationResult {
+  const committedCapacityEnabled =
+    options.committedCapacityEnabled ?? false;
+
+  const routingResults = calculateRoutingRecommendations(workloads);
   const breakdown: CombinedLineResult[] = [];
 
   for (let index = 0; index < workloads.length; index++) {
@@ -81,67 +113,111 @@ export function calculateCombinedOptimization(
       throw new Error(`Original model not found for ${workload.id}`);
     }
 
-    // Routing is considered only for easy tasks where
-    // the user accepts the cheapest model that works.
+    const originalCost = getBaselineCost(workload, originalModel.id);
+
     const routingEligible =
       workload.qualityRequirement === "cheapest_that_works" &&
       EASY_TASKS.includes(workload.taskType);
 
+    // Route only 70% of eligible traffic to a small model.
     const selectedRecommendation = routingEligible
-      ? routing.recommendations[0]
+      ? routing.recommendations.find(
+          (recommendation) => recommendation.tier === "small"
+        )
       : undefined;
 
     const selectedModel = selectedRecommendation
       ? getModelById(selectedRecommendation.modelId)
-      : originalModel;
+      : undefined;
 
-    if (!selectedModel) {
-      throw new Error("Selected routing model was not found.");
+    let routingSavings = 0;
+    let cacheSavings = 0;
+    let batchSavings = 0;
+    let costAfterExistingOptimizations = 0;
+
+    if (selectedModel) {
+      const routedShare = ROUTING_SHARE;
+      const retainedShare = 1 - routedShare;
+
+      const routedWorkload = scaleWorkload(
+        workload,
+        routedShare,
+        selectedModel.id,
+        selectedModel.provider
+      );
+
+      const retainedWorkload = scaleWorkload(
+        workload,
+        retainedShare,
+        originalModel.id,
+        originalModel.provider
+      );
+
+      const routedBaselineCost = getBaselineCost(
+        routedWorkload,
+        selectedModel.id
+      );
+
+      const retainedBaselineCost = getBaselineCost(
+        retainedWorkload,
+        originalModel.id
+      );
+
+      routingSavings = Math.max(
+        0,
+        originalCost - routedBaselineCost - retainedBaselineCost
+      );
+
+      // Run caching and batch optimization separately for each traffic cohort.
+      const routedOptimization = calculateOptimization([routedWorkload]);
+      const retainedOptimization = calculateOptimization([retainedWorkload]);
+
+      costAfterExistingOptimizations =
+        routedOptimization.optimizedMonthlyCostUsd +
+        retainedOptimization.optimizedMonthlyCostUsd;
+
+      cacheSavings =
+        routedOptimization.cacheSavingsUsd +
+        retainedOptimization.cacheSavingsUsd;
+
+      batchSavings =
+        routedOptimization.batchSavingsUsd +
+        retainedOptimization.batchSavingsUsd;
+    } else {
+      const optimization = calculateOptimization([workload]);
+
+      costAfterExistingOptimizations =
+        optimization.optimizedMonthlyCostUsd;
+
+      cacheSavings = optimization.cacheSavingsUsd;
+      batchSavings = optimization.batchSavingsUsd;
     }
 
-    const routedWorkload: WorkloadLine = {
-      ...workload,
-      provider: selectedModel.provider,
-      model: selectedModel.id,
-    };
+    const committedCapacitySavings = committedCapacityEnabled
+      ? costAfterExistingOptimizations * COMMITTED_CAPACITY_DISCOUNT
+      : 0;
 
-    const originalCost = getBaselineCost(
-      workload,
-      originalModel.id
-    );
-
-    const routedBaselineCost = getBaselineCost(
-      workload,
-      selectedModel.id
-    );
-
-    const optimization = calculateOptimization([routedWorkload]);
-
-    const optimizedCost =
-      optimization.optimizedMonthlyCostUsd;
-
-    const routingSavings = Math.max(
+    const optimizedCost = Math.max(
       0,
-      originalCost - routedBaselineCost
+      costAfterExistingOptimizations - committedCapacitySavings
     );
 
-    const cacheSavings = optimization.cacheSavingsUsd;
-    const batchSavings = optimization.batchSavingsUsd;
-
-    const totalSavings = Math.max(
-      0,
-      originalCost - optimizedCost
-    );
+    const totalSavings = Math.max(0, originalCost - optimizedCost);
 
     breakdown.push({
       workloadId: workload.id,
       originalModel: originalModel.name,
-      optimizedModel: selectedModel.name,
+      optimizedModel: selectedModel
+        ? `${selectedModel.name} (70% traffic) + ${originalModel.name} (30% traffic)`
+        : originalModel.name,
       baselineCostUsd: roundUsd(originalCost),
       optimizedCostUsd: roundUsd(optimizedCost),
       routingSavingsUsd: roundUsd(routingSavings),
       cacheSavingsUsd: roundUsd(cacheSavings),
       batchSavingsUsd: roundUsd(batchSavings),
+      committedCapacitySavingsUsd: roundUsd(
+        committedCapacitySavings
+      ),
       totalSavingsUsd: roundUsd(totalSavings),
       savingsPercent:
         originalCost > 0
@@ -172,13 +248,19 @@ export function calculateCombinedOptimization(
     routingSavingsUsd: roundUsd(sum("routingSavingsUsd")),
     cacheSavingsUsd: roundUsd(sum("cacheSavingsUsd")),
     batchSavingsUsd: roundUsd(sum("batchSavingsUsd")),
+    committedCapacitySavingsUsd: roundUsd(
+      sum("committedCapacitySavingsUsd")
+    ),
     breakdown,
     assumptions: [
-      "Model routing is applied to the entire workload only when the task is classified as easy and quality requirement is cheapest_that_works.",
+      "For eligible easy workloads with cheapest_that_works quality, 70% of requests are routed to the cheapest eligible small model and 30% remain on the original model.",
+      "Routing is not applied when no eligible small model is available.",
       "Task and model-tier compatibility rules are heuristics, not measured quality guarantees.",
+      "Caching and batch optimization are calculated separately for each routing cohort to avoid applying savings to the wrong traffic share.",
       "Caching applies only to the non-batch traffic share.",
-      "Batch pricing applies only when the provider-specific batch prices are available.",
+      "Batch pricing applies only when provider-specific batch prices are available.",
       "Provider-specific cache eligibility, minimum prefix sizes and batch restrictions must be checked before production use.",
+      "Committed capacity applies an assumed flat 20% discount to the remaining cost after routing, caching and batch optimization. This is an estimate, not a guaranteed provider discount.",
     ],
   };
 }
