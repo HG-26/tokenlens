@@ -98,4 +98,26 @@ describe("calculateOptimization", () => {
 
     expect(result.annualSavingsUsd).toBe(2.7);
   });
+
+  it("does not double-count caching and batch savings on the same traffic", () => {
+    const workload = createWorkload({
+      repeatedPrefixPercent: 50,
+      batchEligiblePercent: 40,
+    });
+
+    const result = calculateOptimization([workload]);
+
+    const expectedSavings =
+      result.cacheSavingsUsd + result.batchSavingsUsd;
+
+    expect(result.totalMonthlySavingsUsd).toBeCloseTo(
+      expectedSavings,
+      5
+    );
+
+    expect(result.optimizedMonthlyCostUsd).toBeCloseTo(
+      result.baselineMonthlyCostUsd - expectedSavings,
+      5
+    );
+  });
 });

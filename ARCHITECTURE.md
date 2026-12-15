@@ -1,5 +1,3 @@
-# ARCHITECTURE.md
-
 # TokenLens — System Architecture
 
 ## 1. Project Overview
@@ -22,7 +20,7 @@ The application does not require user registration. Users can access the results
 | Tailwind CSS | Responsive UI styling |
 | Zod | Validation of API requests and AI-generated structured data |
 | OpenAI API | Plain-English workload extraction |
-| Supabase PostgreSQL | Persistent storage for leads and public reports |
+| Supabase PostgreSQL | Persistent storage for leads, public reports and price alert subscriptions |
 | Upstash Redis | Rate limiting and daily LLM budget management |
 | Resend | Transactional report emails |
 | Vitest | Automated unit and validation tests |
@@ -51,6 +49,7 @@ flowchart TD
         SAVE[Report API]
         EMAIL[Report Email API]
         OG[Dynamic OG Image API]
+        PRICE[Price Alerts API]
     end
 
     subgraph Logic["Application Logic"]
@@ -64,7 +63,8 @@ flowchart TD
     subgraph Services["External Services"]
         OPENAI[OpenAI API]
         REDIS[Upstash Redis]
-        DB[Supabase PostgreSQL]
+        DB[(Supabase PostgreSQL)]
+        ALERTDB[(Price Alerts Table)]
         RESEND[Resend Email]
         VERCEL[Vercel Hosting]
     end
@@ -87,6 +87,7 @@ flowchart TD
 
     DASH --> LEAD
     DASH --> SAVE
+    DASH --> PRICE
 
     LEAD --> VALID
     LEAD --> DB
@@ -97,6 +98,10 @@ flowchart TD
     EMAIL --> VALID
     EMAIL --> REDIS
     EMAIL --> RESEND
+
+    PRICE --> VALID
+    PRICE --> REDIS
+    PRICE --> ALERTDB
 
     U --> REPORT
     REPORT --> DB
@@ -148,15 +153,19 @@ If AI extraction fails, times out, or returns invalid data, users can continue u
 
 After the user submits the workload, the application processes it through deterministic calculation modules.
 
-The cost engine calculates current monthly spending using the model pricing catalog.
+The cost engine calculates current monthly spending using the model pricing catalog and published provider rates documented in `PRICING_SOURCES.md`.
 
-The optimization logic evaluates applicable savings opportunities, including:
+The optimization process evaluates the following opportunities:
 
-- Model downgrade
-- Prompt caching
-- Batch processing
-- Model routing
-- Committed-capacity pricing assumptions, where supported by the calculation logic
+1. **Model downgrade:** Selects cheaper models that satisfy the workload's task-specific quality requirement.
+2. **Prompt caching:** Estimates savings using applicable provider cache pricing and repeated-prefix percentages.
+3. **Batch processing:** Applies eligible batch pricing to the batch-eligible portion of requests.
+4. **Model routing:** Uses an assumed 70/30 traffic split for eligible workloads: 70% remains on the current model and 30% is routed to a cheaper model. This is a planning assumption, not a measured production traffic split.
+5. **Committed capacity:** Applies an assumed flat 20% discount to the remaining optimized cost after the other optimization calculations.
+
+The engine separates applicable traffic cohorts for caching and batch processing so that the same requests do not receive overlapping savings.
+
+Missing provider pricing data does not generate artificial savings. Unsupported optimization opportunities contribute zero estimated savings.
 
 The calculation engine does not make additional LLM calls to generate cost estimates. This keeps cost calculations predictable and reproducible.
 
@@ -194,6 +203,22 @@ Sensitive lead information, such as email and company details, is not included i
 
 A dynamic Open Graph image is generated for link previews, including the report's savings figure. Twitter/X metadata is also provided.
 
+### Step 7 — Price Alert Subscription
+
+Users with low potential savings can optionally subscribe to price alerts for selected provider models.
+
+The frontend sends the email address and selected workloads to the Price Alerts API.
+
+The API:
+
+1. Validates the email and workload selections.
+2. Checks request size and rate limits.
+3. Normalizes the selected provider/model combinations.
+4. Saves the subscription in the Supabase `price_alerts` table.
+5. Prevents duplicate subscriptions for the same email and workload combination using a unique database constraint.
+
+**Current limitation:** Subscription data is saved, but automated provider price monitoring and notification delivery are not yet active. The application communicates this limitation rather than promising active price notifications.
+
 ## 5. Database Architecture
 
 TokenLens uses Supabase PostgreSQL for persistent storage.
@@ -220,11 +245,23 @@ Important fields:
 
 - `id`: Unique report identifier
 - `report_data`: JSONB report information
-- `created_at`: Report creation timestamp
+- `created_at`: Record creation timestamp
 
-Row Level Security (RLS) is enabled on both tables. Server-side operations use the Supabase service-role key through a server-only admin client.
+### Price Alerts Table
 
-The service-role key is never exposed to the browser.
+Stores email subscriptions for users who want to track selected provider models.
+
+Important fields:
+
+- `id`: Unique subscription identifier
+- `email`: Subscriber email address
+- `workloads`: JSONB array containing selected provider and model combinations
+- `workload_key`: Normalized key used to prevent duplicate subscriptions for the same email and model combination
+- `created_at`: Subscription creation timestamp
+
+Row Level Security (RLS) is enabled on all three tables. Server-side operations use the Supabase service-role key through a server-only admin client.
+
+The service-role key is never exposed to the browser. Public and authenticated users do not receive direct table access to the protected data.
 
 ## 6. Security Architecture
 
@@ -330,7 +367,7 @@ This is particularly useful because the cost engine processes multiple workload 
 
 ### Supabase PostgreSQL
 
-Supabase was selected because the application needs persistent storage for leads and shareable reports.
+Supabase was selected because the application needs persistent storage for leads, price alert subscriptions and shareable reports.
 
 PostgreSQL provides relational data storage, while JSONB supports flexible workload and report snapshots without requiring a large number of separate tables.
 
@@ -372,7 +409,7 @@ Users can enter workloads manually or use AI-assisted extraction.
 
 ### 3. Supabase Instead of a Custom Database Server
 
-Supabase PostgreSQL provides managed persistence for reports and leads.
+Supabase PostgreSQL provides managed persistence for reports, leads and price alert subscriptions.
 
 **Reason:** It reduces infrastructure and database administration work.
 
@@ -393,6 +430,14 @@ Users can generate and share reports without creating an account.
 **Reason:** Reducing friction makes it easier for teams to try the product and share results.
 
 **Trade-off:** Public report URLs must be treated as accessible to anyone who possesses the link. Sensitive lead information must remain excluded.
+
+### 6. Estimated Optimization Assumptions Instead of Guaranteed Savings
+
+Some optimization opportunities use explicit assumptions, such as the 70/30 routing split and flat 20% committed-capacity discount.
+
+**Reason:** These assumptions allow users to estimate potential savings even when their actual provider contracts or traffic distribution are unknown.
+
+**Trade-off:** Actual savings can differ depending on provider eligibility, negotiated pricing, workload behaviour and real traffic distribution. The application presents these as estimates rather than guaranteed discounts.
 
 ## 11. Scaling Plan: Supporting 10,000 Reports Per Day
 
@@ -470,6 +515,8 @@ These are planned scaling improvements, not claims that the current deployment a
 - Model quality tiers are based on documented rules and selected benchmark references; they are not guarantees of identical output quality for every workload.
 - AI intake depends on the availability and configured budget of the OpenAI API.
 - Public report URLs are shareable links and should not contain private lead information.
+- Price alert subscriptions are stored, but automated price monitoring and notifications are not yet implemented.
+- Routing and committed-capacity savings use assumptions and should not be interpreted as guaranteed provider discounts.
 - The 10,000 reports/day architecture describes future scaling work and is not a claim about current production capacity.
 
 ---
