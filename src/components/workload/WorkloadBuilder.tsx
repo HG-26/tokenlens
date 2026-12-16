@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useRef, useState } from "react";
@@ -10,6 +9,7 @@ import type {
 } from "@/types/workload";
 import { workloadFormSchema } from "@/schemas/workload";
 import { getModelsByProvider } from "@/lib/pricing/model-catalog";
+import CsvImport from "@/components/CsvImport";
 
 const STORAGE_KEY = "tokenlens-workloads";
 
@@ -162,6 +162,28 @@ export default function WorkloadBuilder({
     };
   }, [hydrated, importedWorkloads]);
 
+  // Import CSV workloads into the existing form.
+  function handleCsvImport(newWorkloads: WorkloadLine[]) {
+    if (newWorkloads.length === 0) {
+      setMessage("No workloads were found in the CSV.");
+      return;
+    }
+
+    const workloadsWithUniqueIds = newWorkloads.map((workload) => ({
+      ...workload,
+      id: crypto.randomUUID(),
+    }));
+
+    setWorkloads((current) => [
+      ...current,
+      ...workloadsWithUniqueIds,
+    ]);
+
+    setMessage(
+      `${workloadsWithUniqueIds.length} CSV workload(s) added successfully. Review the imported values before calculating.`
+    );
+  }
+
   function updateWorkload(
     id: string,
     field: keyof WorkloadLine,
@@ -286,6 +308,11 @@ export default function WorkloadBuilder({
             Add your AI workloads to discover where you
             could reduce API costs.
           </p>
+        </div>
+
+        {/* CSV Usage Import */}
+        <div className="mb-8">
+          <CsvImport onImport={handleCsvImport} />
         </div>
 
         <div className="space-y-6">
