@@ -6,7 +6,7 @@ TokenLens is an LLM cost optimization platform that helps developers and enginee
 
 ## Live Demo
 
-**Deployed URL:** [Add your deployed TokenLens URL]
+**Deployed URL:** https://tokenlens-rsem-gl7j0ay3s-hg-26.vercel.app/
 
 **Demo Video:** https://drive.google.com/file/d/1MW-sqwa7c7u0p7suZIesGujsylTXP5x0/view?usp=sharing
 
@@ -215,7 +215,7 @@ You can embed the TokenLens calculator into another website using an iframe.
 ></iframe>
 ```
 
-Replace `YOUR_DEPLOYED_DOMAIN` with your deployed TokenLens domain.
+Replace `https://tokenlens-rsem-gl7j0ay3s-hg-26.vercel.app/` with your deployed TokenLens domain.
 
 ## Deployment
 
