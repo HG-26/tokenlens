@@ -1,0 +1,67 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TokenLens Embed Demo</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: Arial, sans-serif;
+      background: #f1f5f9;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: auto;
+    }
+
+    .widget-container {
+      width: 100%;
+      overflow: hidden;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      background: white;
+    }
+
+    .widget-container iframe {
+      display: block;
+      width: 100%;
+      min-height: 750px;
+      border: 0;
+    }
+
+    @media (max-width: 600px) {
+      body {
+        padding: 10px;
+      }
+
+      .widget-container iframe {
+        min-height: 850px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h2>My Website</h2>
+    <p>Try our embedded AI cost calculator.</p>
+
+    <div class="widget-container">
+      <iframe
+        src="http://localhost:3001/embed"
+        title="TokenLens LLM Cost Calculator"
+        loading="lazy"
+      ></iframe>
+    </div>
+  </div>
+</body>
+</html>

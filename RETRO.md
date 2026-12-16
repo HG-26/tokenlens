@@ -66,6 +66,5 @@ Design — 7/10: I aimed to make the dashboard understandable and useful, partic
 
 Problem-Solving — 8/10: I worked through challenging issues such as multi-workload calculations, provider-specific pricing limitations, API security, and preventing double-counting between optimization strategies. I also used automated tests to verify important calculation behavior.
 
-Product Thinking — 8/10: I tried to build TokenLens around a real problem faced by teams using LLM APIs: understanding and reducing their API spending. Features such as AI-assisted intake, shareable reports, lead capture, and price alert subscriptions were designed around that goal.
-
+Product Thinking — 8/10: I focused on solving a real problem faced by teams using LLM APIs: understanding and reducing their API spending. I built features around this goal, including AI-assisted workload intake, CSV usage import, cost optimization recommendations, and an embeddable cost calculator. I also created a public launch page with ready-to-use X, LinkedIn, and blog announcements to make the product easier to introduce to the developer community. I prioritized practical features that improve the user experience and make TokenLens more useful beyond the core dashboard.
 Overall, building TokenLens helped me improve both my engineering skills and my understanding of how technical decisions affect a real product. These ratings also reflect areas where I want to continue improving.

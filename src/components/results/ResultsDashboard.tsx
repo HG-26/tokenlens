@@ -687,7 +687,7 @@ export default function ResultsDashboard({
               maxLength={254}
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              placeholder="you@company.com"
+              placeholder="Only email id possible is goelhardik26@gmail.com (We are still working on domain rights)"
               className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 text-white outline-none focus:border-cyan-500"
             />
           </div>

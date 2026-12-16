@@ -3,254 +3,324 @@
 **Project:** TokenLens — LLM Cost Optimizer  
 **Currency:** USD  
 **Pricing unit:** Per 1 million tokens unless otherwise specified  
-**Last checked:** 2026-12-15
+**Last catalog audit:** 2026-12-16
 
-> All prices below refer to published provider pricing. Pricing can vary by API surface, region, context length, processing tier and model version. Where a price or cache-write rate is not published, it is explicitly marked as unavailable rather than estimated.
-
----
-
-## OpenAI
-
-**Official pricing URL:** https://developers.openai.com/api/docs/pricing  
-**Checked:** 2026-12-15
-
-### Model pricing
-
-- GPT-6.3 Astra (`gpt-6.3-astra`): input $8.00 / output $40.00 per 1M tokens — https://developers.openai.com/api/docs/pricing — checked 2026-12-15
-- GPT-6.2 Sol (`gpt-6.2-sol`): input $2.00 / output $10.00 per 1M tokens — https://developers.openai.com/api/docs/pricing — checked 2026-12-15
-- GPT-6.1 Terra (`gpt-6.1-terra`): input $1.00 / output $5.00 per 1M tokens — https://developers.openai.com/api/docs/pricing — checked 2026-12-15
-- GPT-6 Luna (`gpt-6-luna`): input $0.10 / output $0.50 per 1M tokens — https://developers.openai.com/api/docs/pricing — checked 2026-12-15
-- GPT-4.1 mini: input $0.40 / output $1.60 per 1M tokens — https://developers.openai.com/api/docs/pricing — checked 2026-12-15
-
-### Prompt caching
-
-- GPT-6.3 Astra: 30-minute write $10.00 / 12-hour write $20.00 / read $0.40 per 1M tokens.
-- GPT-6.2 Sol: 30-minute write $2.50 / 12-hour write $5.00 / read $0.10 per 1M tokens.
-- GPT-6.1 Terra: 30-minute write $1.25 / 12-hour write $2.50 / read $0.05 per 1M tokens.
-- GPT-6 Luna: 30-minute write $0.125 / 12-hour write $0.25 / read $0.01 per 1M tokens.
-
-Source: https://developers.openai.com/api/docs/pricing — checked 2026-12-15.
-
-### Batch pricing
-
-- Eligible Batch API requests receive model-specific batch pricing.
-- For the models above, the published Batch rates are listed separately from standard rates on the official pricing page.
-- Batch rates must not be confused with standard rates or prompt-cache write rates.
-
-Source: https://developers.openai.com/api/docs/pricing — checked 2026-12-15.
+> This document reflects the pricing values currently configured in `src/lib/pricing/model-catalog.ts`. It documents catalog consistency and pricing assumptions; it does not claim that every value has been independently reverified against live provider pricing.
 
 ---
 
-## Anthropic
+## 1. Pricing Source of Truth
 
-**Official pricing URL:** https://platform.claude.com/docs/en/about-claude/pricing  
-**Checked:** 2026-12-15
+TokenLens maintains its model pricing in:
 
-### Model pricing
+`src/lib/pricing/model-catalog.ts`
 
-- Claude Fable 5.2: input $8.00 / output $40.00 per 1M tokens — https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-15
-- Claude Opus 5.5: input $4.00 / output $20.00 per 1M tokens — https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-15
-- Claude Sonnet 5.5: input $2.00 / output $10.00 per 1M tokens — https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-15
-- Claude Haiku 5.5: input $0.10 / output $0.50 per 1M tokens for prompts up to 100K tokens — https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-15
+Each model entry can contain:
 
-### Prompt caching
+- Model ID and display name
+- Provider and model tier
+- Standard input and output prices
+- Cached-input price, where configured
+- Batch input and output prices, where configured
+- Peak-hour prices for DeepSeek
+- Provider pricing source URL
+- Pricing notes and special conditions
 
-- Claude Fable 5.2: 5-minute write $10.00 / 1-hour write $16.00 / read $0.20 per 1M tokens.
-- Claude Opus 5.5: 5-minute write $5.00 / 1-hour write $8.00 / read $0.20 per 1M tokens.
-- Claude Sonnet 5.5: 5-minute write $2.50 / 1-hour write $4.00 / read $0.10 per 1M tokens.
-- Claude Haiku 5.5: 5-minute write $0.125 / 1-hour write $0.20 / read $0.01 per 1M tokens for prompts up to 100K tokens.
+### Pricing status definitions
 
-Source: https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-15.
+| Status | Meaning |
+|---|---|
+| Configured | A value exists in the current model catalog. |
+| Not configured | No value exists in the current model catalog. |
+| Requires verification | The exact model ID, API surface or published price still needs independent provider-side confirmation. |
 
-### Batch pricing
-
-- Anthropic publishes separate Batch API rates.
-- Eligible batch requests receive a 50% discount on standard input and output rates.
-- Cache pricing and batch pricing are separate billing modifiers; their interaction must follow Anthropic's published rules.
-
-Source: https://platform.claude.com/docs/en/about-claude/pricing — checked 2026-12-15.
+**Important:** A pricing value being configured does not automatically mean it has been independently verified against the latest provider pricing.
 
 ---
 
-## Google Gemini
+## 2. Provider Pricing
 
-**Official pricing URL:** https://cloud.google.com/model-garden/pricing  
-**Caching documentation:** https://docs.cloud.google.com/gemini/platform/models/capabilities/context-caching  
-**Checked:** 2026-12-15
+All values below are copied from the current TokenLens model catalog.
 
-### Model pricing
+### OpenAI
 
-- Gemini 3.1 Pro Preview: input $2.00 / output $12.00 per 1M tokens — https://cloud.google.com/model-garden/pricing — checked 2026-12-15
-- Gemini 3.8 Flash: input $0.75 / output $3.75 per 1M tokens — https://cloud.google.com/model-garden/pricing — checked 2026-12-15
-- Gemini 3.1 Flash-Lite: input $0.125 / output $0.75 per 1M tokens — https://cloud.google.com/model-garden/pricing — checked 2026-12-15
+**Source:** https://developers.openai.com/api/docs/pricing
 
-### Prompt caching
+#### Standard model pricing
 
-- Gemini 3.1 Pro Preview: cache write is billed at standard input pricing for cache creation; cached read receives the published Gemini 3 caching discount.
-- Gemini 3.8 Flash: cache write is billed at standard input pricing for cache creation; cached read receives the published Gemini 3 caching discount.
-- Gemini 3.1 Flash-Lite: cache write is billed at standard input pricing for cache creation; cached read receives the published Gemini 3 caching discount.
+| Model | Catalog ID | Tier | Input / 1M | Output / 1M |
+|---|---|---|---:|---:|
+| GPT-6 Astra | `gpt-6-astra` | Flagship | $5.00 | $25.00 |
+| GPT-6.1 Sol | `gpt-6.1-sol` | Mid | $1.00 | $5.00 |
+| GPT-6.1 Terra | `gpt-6.1-terra` | Mid | $0.50 | $2.50 |
+| GPT-6 Luna | `gpt-6-luna` | Small | $0.05 | $0.25 |
+| GPT-4.1 mini | `gpt-4.1-mini` | Small | $0.40 | $1.60 |
 
-For Gemini 3 models, implicit and explicit cached input receives a 90% discount from standard input pricing.
+#### Cached-input pricing
 
-**Illustrative cached-read rates using the standard prices above:**
-- Gemini 3.1 Pro Preview: $0.20 per 1M cached input tokens.
-- Gemini 3.8 Flash: $0.075 per 1M cached input tokens.
-- Gemini 3.1 Flash-Lite: $0.0125 per 1M cached input tokens.
+| Model | Cached input / 1M |
+|---|---:|
+| GPT-6 Astra | $0.50 |
+| GPT-6.1 Sol | $0.05 |
+| GPT-6.1 Terra | $0.025 |
+| GPT-6 Luna | $0.005 |
+| GPT-4.1 mini | $0.10 |
 
-Explicit context caching can also incur storage charges based on cached token-hours and cache duration. These storage charges are separate from input-token write and read prices.
+These are the cached-input rates configured in the catalog. Separate cache-write charges and cache-duration options are not represented in the current model pricing interface.
 
-Sources:
-- https://cloud.google.com/model-garden/pricing
-- https://docs.cloud.google.com/gemini/platform/models/capabilities/context-caching
+#### Batch pricing
 
-Checked: 2026-12-15.
+| Model | Batch input / 1M | Batch output / 1M |
+|---|---:|---:|
+| GPT-6 Astra | $2.50 | $12.50 |
+| GPT-6.1 Sol | $0.50 | $2.50 |
+| GPT-6.1 Terra | $0.25 | $1.25 |
+| GPT-6 Luna | $0.025 | $0.125 |
+| GPT-4.1 mini | $0.20 | $0.80 |
 
-### Batch pricing
-
-- No batch price is configured in the current TokenLens catalog for these Gemini entries.
-- Do not assume a generic batch discount.
-
----
-
-## Mistral
-
-**Official pricing URL:** https://docs.mistral.ai/inference/pricing  
-**Checked:** 2026-12-15
-
-### Model pricing
-
-- Mistral Large 4: input $0.70 / output $2.10 per 1M tokens — https://docs.mistral.ai/inference/pricing — checked 2026-12-15
-- Mistral Small 4: input $0.15 / output $0.60 per 1M tokens — https://docs.mistral.ai/inference/pricing — checked 2026-12-15
-- Ministral 3 14B: input $0.20 / output $0.20 per 1M tokens — https://docs.mistral.ai/inference/pricing — checked 2026-12-15
-- Ministral 3 8B: input $0.15 / output $0.15 per 1M tokens — https://docs.mistral.ai/inference/pricing — checked 2026-12-15
-- Ministral 3 3B: input $0.10 / output $0.10 per 1M tokens — https://docs.mistral.ai/inference/pricing — checked 2026-12-15
-
-### Prompt caching
-
-- Mistral Large 4: published cached input $0.07 per 1M tokens.
-- Mistral Small 4: published cached input $0.015 per 1M tokens.
-- Ministral 3 14B: published cached input $0.02 per 1M tokens.
-- Ministral 3 8B: published cached input $0.015 per 1M tokens.
-- Ministral 3 3B: published cached input $0.01 per 1M tokens.
-
-Source: https://docs.mistral.ai/inference/pricing — checked 2026-12-15.
-
-**Cache-write note:** The referenced pricing table publishes cached-input prices, not separate cache-write prices. A separate write rate is therefore not listed here.
-
-### Batch pricing
-
-- No batch price is configured in the current TokenLens catalog for these entries.
+The catalog contains separate batch input and output rates for these models. These values must be checked against the applicable published Batch API rates before production use.
 
 ---
 
-## DeepSeek
+### Anthropic
 
-**Official pricing URL:** https://api-docs.deepseek.com/quick_start/pricing/  
-**Checked:** 2026-12-15
+**Source:** https://platform.claude.com/docs/en/about-claude/pricing
 
-### Model pricing
+#### Standard model pricing
 
-- DeepSeek V4 Pro (`deepseek-v4-pro`): off-peak input $0.66 / output $1.98 per 1M tokens; peak input $1.32 / output $3.96 — https://api-docs.deepseek.com/quick_start/pricing/ — checked 2026-12-15
-- DeepSeek V4.1 Flash (`deepseek-flash`): off-peak input $0.15 / output $0.60 per 1M tokens; peak input $0.30 / output $1.20 — https://api-docs.deepseek.com/quick_start/pricing/ — checked 2026-12-15
+| Model | Catalog ID | Tier | Input / 1M | Output / 1M |
+|---|---|---|---:|---:|
+| Claude Fable 5.2 | `claude-fable-5-2` | Flagship | $8.00 | $40.00 |
+| Claude Opus 5.5 | `claude-opus-5-5` | Flagship | $4.00 | $20.00 |
+| Claude Sonnet 5.5 | `claude-sonnet-5-5` | Mid | $2.00 | $10.00 |
+| Claude Haiku 5.5 | `claude-haiku-5-5` | Small | $0.10 | $0.50 |
 
-### Prompt caching
+The recorded Haiku pricing note applies to prompts up to 100K tokens. Higher rates may apply above that limit.
 
-- DeepSeek V4 Pro: cache write is billed at the cache-miss input rate; cache read is $0.022 off-peak / $0.044 peak per 1M tokens.
-- DeepSeek V4.1 Flash: cache write is billed at the cache-miss input rate; cache read is $0.003 off-peak / $0.006 peak per 1M tokens.
+#### Cached-input pricing
 
-Source: https://api-docs.deepseek.com/quick_start/pricing/ — checked 2026-12-15.
+| Model | Cached input / 1M |
+|---|---:|
+| Claude Fable 5.2 | $0.20 |
+| Claude Opus 5.5 | $0.20 |
+| Claude Sonnet 5.5 | $0.10 |
+| Claude Haiku 5.5 | $0.01 |
 
-**Cache-write note:** DeepSeek uses automatic prefix caching. The official rate card distinguishes cache-hit and cache-miss input pricing rather than publishing a separate cache-creation write fee.
+The catalog records cached-input prices only. Separate cache-write pricing is not modeled.
 
-**Peak pricing note:** Peak hours are 01:00–04:00 and 06:00–10:00 UTC, Monday through Friday, excluding Chinese public holidays. Other hours are off-peak.
+#### Batch pricing
 
-### Batch pricing
+| Model | Batch input / 1M | Batch output / 1M |
+|---|---:|---:|
+| Claude Fable 5.2 | $4.00 | $20.00 |
+| Claude Opus 5.5 | $2.00 | $10.00 |
+| Claude Sonnet 5.5 | $1.00 | $5.00 |
+| Claude Haiku 5.5 | $0.05 | $0.25 |
 
-- No batch price is configured in the current TokenLens catalog for these entries.
-
----
-
-## Together AI
-
-**Official pricing URL:** https://www.together.ai/pricing  
-**Checked:** 2026-12-15
-
-### Model pricing
-
-- GLM-5.3: input $1.26 / output $3.96 per 1M tokens — https://www.together.ai/pricing — checked 2026-12-15
-- Kimi K3.1 Pro: input $2.00 / output $10.00 per 1M tokens — https://www.together.ai/pricing — checked 2026-12-15
-- Qwen4 Max: input $1.50 / output $4.50 per 1M tokens — https://www.together.ai/pricing — checked 2026-12-15
-- DeepSeek V4.1 Flash: input $0.30 / output $1.20 per 1M tokens — https://www.together.ai/pricing — checked 2026-12-15
-- Qwen3.8 Flash: input $0.15 / output $0.47 per 1M tokens — https://www.together.ai/pricing — checked 2026-12-15
-- MiniMax M3.1 Flash: input $0.15 / output $0.60 per 1M tokens — https://www.together.ai/pricing — checked 2026-12-15
-- GLM-5.3 Flash: input $0.15 / output $0.50 per 1M tokens — https://www.together.ai/pricing — checked 2026-12-15
-- Qwen3.5 9B: input $0.17 / output $0.25 per 1M tokens — https://www.together.ai/pricing — checked 2026-12-15
-- GLM-5.2: input $1.40 / output $4.40 per 1M tokens — https://www.together.ai/pricing — checked 2026-12-15
-
-### Prompt caching
-
-- GLM-5.3: cached input $0.234 per 1M tokens.
-- Kimi K3.1 Pro: cached input $0.20 per 1M tokens.
-- Qwen4 Max: cached input $0.075 per 1M tokens.
-- DeepSeek V4.1 Flash: cached input $0.006 per 1M tokens.
-- Qwen3.8 Flash: no cached-input rate listed.
-- MiniMax M3.1 Flash: cached input $0.015 per 1M tokens.
-- GLM-5.3 Flash: cached input $0.03 per 1M tokens.
-- Qwen3.5 9B: no cached-input rate listed.
-- GLM-5.2: cached input $0.26 per 1M tokens.
-
-Source: https://www.together.ai/pricing — checked 2026-12-15.
-
-**Cache-write note:** The pricing page lists cached-input rates but does not provide separate cache-write prices for these entries. No separate write rate is assumed.
-
-### Batch pricing
-
-- The Together pricing page provides a separate Batch API pricing column.
-- Batch rates must be recorded per model only after verifying the exact displayed batch price.
-- No generic batch discount is assumed in TokenLens.
+These are the batch rates currently configured in the catalog. Verify the exact model-specific Batch API rates and eligibility before production use.
 
 ---
 
-## Groq
+### Google Gemini
 
-**Official model pricing URL:** https://console.groq.com/docs/models  
-**Prompt caching URL:** https://console.groq.com/docs/prompt-caching  
-**Checked:** 2026-12-15
+**Source:** https://ai.google.dev/gemini-api/docs/pricing
 
-### Model pricing
+#### Standard model pricing
 
-- GPT-OSS 120B (`openai/gpt-oss-120b`): input $0.33 / output $0.71 per 1M tokens — https://console.groq.com/docs/model/openai/gpt-oss-120b — checked 2026-12-15
-- GPT-OSS 20B (`openai/gpt-oss-20b`): input $0.17 / output $0.36 per 1M tokens — https://console.groq.com/docs/model/openai/gpt-oss-20b — checked 2026-12-15
-- Qwen 3.8 27B: input $0.80 / output $4.00 per 1M tokens — https://console.groq.com/docs/models — checked 2026-12-15
+| Model | Catalog ID | Tier | Input / 1M | Output / 1M |
+|---|---|---|---:|---:|
+| Gemini 3.1 Pro Preview | `gemini-3.1-pro-preview` | Flagship | $2.00 | $12.00 |
+| Gemini 3.8 Flash | `gemini-3.8-flash` | Mid | $0.75 | $3.75 |
+| Gemini 3.1 Flash-Lite | `gemini-3.1-flash-lite` | Small | $0.125 | $0.75 |
 
-### Prompt caching
+#### Cached-input pricing
 
-- GPT-OSS 120B: cached input $0.17 per 1M tokens.
-- GPT-OSS 20B: cached input $0.09 per 1M tokens.
-- Qwen 3.8 27B: prompt caching is not listed as supported in the current supported-model documentation.
+| Model | Cached input / 1M |
+|---|---:|
+| Gemini 3.1 Pro Preview | $0.20 |
+| Gemini 3.8 Flash | $0.075 |
+| Gemini 3.1 Flash-Lite | $0.0125 |
 
-Source: https://console.groq.com/docs/prompt-caching — checked 2026-12-15.
+These are the cached-input prices configured in the catalog.
 
-**Cache-write note:** Groq prompt caching is automatic and provided at no additional cache-write cost. Cached input receives the published discount on supported models.
+The catalog does not separately model:
 
-### Batch pricing
+- Cache creation charges
+- Explicit context-cache storage charges
+- Cache duration or token-hour costs
 
-- No batch price is configured in the current TokenLens catalog for these entries.
+The Gemini 3.8 Flash entry includes a pricing note stating that its recorded global standard pricing applies through December 31, 2026, with a change scheduled from January 1, 2027. This date-sensitive rate should be reviewed before 2027 usage.
+
+#### Batch pricing
+
+No batch input or output prices are configured for these models.
+
+TokenLens must not assume a generic Google batch discount.
 
 ---
 
-## Pricing Calculation Rules Used by TokenLens
+### Mistral
+
+**Source:** https://docs.mistral.ai/inference/pricing
+
+#### Standard model pricing
+
+| Model | Catalog ID | Tier | Input / 1M | Output / 1M |
+|---|---|---|---:|---:|
+| Mistral Large 4 | `mistral-large-4` | Flagship | $0.70 | $2.10 |
+| Mistral Small 4 | `mistral-small-4` | Mid | $0.15 | $0.60 |
+| Ministral 3 14B | `ministral-3-14b` | Mid | $0.20 | $0.20 |
+| Ministral 3 8B | `ministral-3-8b` | Small | $0.15 | $0.15 |
+| Ministral 3 3B | `ministral-3-3b` | Small | $0.10 | $0.10 |
+
+#### Cached-input pricing
+
+| Model | Cached input / 1M |
+|---|---:|
+| Mistral Large 4 | $0.07 |
+| Mistral Small 4 | $0.015 |
+| Ministral 3 14B | $0.02 |
+| Ministral 3 8B | $0.015 |
+| Ministral 3 3B | $0.01 |
+
+These are the cached-input values configured in the catalog.
+
+Separate cache-write prices are not represented.
+
+#### Batch pricing
+
+No batch input or output prices are configured for these models.
+
+No generic batch discount is assumed.
+
+---
+
+### DeepSeek
+
+**Source:** https://api-docs.deepseek.com/quick_start/pricing/
+
+#### Standard and peak-hour model pricing
+
+| Model | Catalog ID | Tier | Off-peak input | Off-peak output | Peak input | Peak output |
+|---|---|---|---:|---:|---:|---:|
+| DeepSeek V4 Pro | `deepseek-v4-pro` | Flagship | $0.66 | $1.98 | $1.32 | $3.96 |
+| DeepSeek V4.1 Flash | `deepseek-flash` | Small | $0.15 | $0.60 | $0.30 | $1.20 |
+
+#### Cached-input pricing
+
+| Model | Off-peak cached input / 1M | Peak cached input / 1M |
+|---|---:|---:|
+| DeepSeek V4 Pro | $0.022 | $0.044 |
+| DeepSeek V4.1 Flash | $0.003 | $0.006 |
+
+The catalog uses off-peak prices as the standard input, output and cached-input rates. Separate peak-hour fields are available for the higher rates.
+
+The catalog notes that cache writes are billed at the applicable cache-miss input rate. No separate cache-creation write price is configured.
+
+#### Peak-hour conditions
+
+The recorded pricing notes specify provider-defined peak hours:
+
+- 01:00–04:00 UTC
+- 06:00–10:00 UTC
+- Monday through Friday
+- Excluding Chinese public holidays
+
+The calculator should not imply that it detects real-time peak pricing unless execution time and the applicable rate are explicitly modeled.
+
+#### Batch pricing
+
+No batch input or output prices are configured for these models.
+
+---
+
+### Together AI
+
+**Source:** https://www.together.ai/pricing
+
+Together AI entries represent hosted models and their Together-specific pricing. They should not automatically be treated as equivalent to pricing from the original model provider.
+
+#### Standard model pricing
+
+| Model | Catalog ID | Tier | Input / 1M | Output / 1M |
+|---|---|---|---:|---:|
+| GLM-5.3 | `glm-5.3` | Flagship | $1.26 | $3.96 |
+| Kimi K3.1 Pro | `kimi-k3.1-pro` | Flagship | $2.00 | $10.00 |
+| Qwen4 Max | `qwen4-max` | Flagship | $1.50 | $4.50 |
+| DeepSeek V4.1 Flash (Together) | `deepseek-v4.1-flash-together` | Mid | $0.30 | $1.20 |
+| Qwen3.8 Flash | `qwen3.8-flash` | Small | $0.15 | $0.47 |
+| MiniMax M3.1 Flash | `minimax-m3.1-flash` | Small | $0.15 | $0.60 |
+| GLM-5.3 Flash | `glm-5.3-flash` | Small | $0.15 | $0.50 |
+| Qwen3.5 9B | `qwen3.5-9b` | Small | $0.17 | $0.25 |
+| GLM-5.2 | `glm-5.2` | Mid | $1.40 | $4.40 |
+
+#### Cached-input pricing
+
+| Model | Cached input / 1M |
+|---|---:|
+| GLM-5.3 | $0.234 |
+| Kimi K3.1 Pro | $0.20 |
+| Qwen4 Max | $0.075 |
+| DeepSeek V4.1 Flash (Together) | $0.006 |
+| Qwen3.8 Flash | Not configured |
+| MiniMax M3.1 Flash | $0.015 |
+| GLM-5.3 Flash | $0.03 |
+| Qwen3.5 9B | Not configured |
+| GLM-5.2 | $0.26 |
+
+The catalog contains cached-input rates only for the listed models. Separate cache-write prices are not configured.
+
+#### Batch pricing
+
+No batch input or output prices are configured for these Together AI entries.
+
+Although Together AI provides Batch API pricing information, TokenLens must not assume a generic batch discount. Model-specific rates should be added only after verification.
+
+---
+
+### Groq
+
+**Source:** https://console.groq.com/docs/models  
+**Prompt caching reference:** https://console.groq.com/docs/prompt-caching
+
+#### Standard model pricing
+
+| Model | Catalog ID | Tier | Input / 1M | Output / 1M |
+|---|---|---|---:|---:|
+| GPT-OSS 120B | `openai/gpt-oss-120b` | Flagship | $0.33 | $0.71 |
+| Qwen 3.8 27B | `qwen/qwen3.8-27b` | Mid | $0.80 | $4.00 |
+| GPT-OSS 20B | `openai/gpt-oss-20b` | Small | $0.17 | $0.36 |
+
+#### Cached-input pricing
+
+No cached-input prices are configured for these Groq models in the current TokenLens catalog.
+
+Even if provider documentation describes prompt caching for a model, TokenLens does not calculate caching savings for that model until a corresponding cached-input rate is added to the catalog.
+
+#### Batch pricing
+
+No batch input or output prices are configured for these models.
+
+---
+
+## 3. Pricing Calculation Rules Used by TokenLens
+
+All standard prices are expressed in USD per one million tokens.
 
 ### Standard cost
 
 ```text
-Monthly Input Cost =
+Monthly Input Tokens =
 Requests per Month × Input Tokens per Request
-× Input Price per Million ÷ 1,000,000
+
+Monthly Output Tokens =
+Requests per Month × Output Tokens per Request
+
+Monthly Input Cost =
+Monthly Input Tokens × Input Price per Million / 1,000,000
 
 Monthly Output Cost =
-Requests per Month × Output Tokens per Request
-× Output Price per Million ÷ 1,000,000
+Monthly Output Tokens × Output Price per Million / 1,000,000
 
 Baseline Monthly Cost =
 Monthly Input Cost + Monthly Output Cost
@@ -259,43 +329,149 @@ Monthly Input Cost + Monthly Output Cost
 ### Prompt caching savings
 
 ```text
+Repeated Input Tokens =
+Monthly Input Tokens × Repeated Prefix Percentage
+
 Cache Savings =
 Repeated Input Tokens
 × (Standard Input Price - Cached Input Price)
 ÷ 1,000,000
 ```
 
-Cache savings are calculated only when a valid cached-input price is available.
+Cache savings are calculated only when a cached-input price is configured.
+
+**Limitation:** The current `ModelPricing` interface stores cached-input prices but does not store separate cache-write charges, cache duration or cache storage costs. The resulting estimate may therefore differ from actual provider billing.
 
 ### Batch savings
 
 ```text
+Batch Input Savings =
+Eligible Batch Input Tokens
+× (Standard Input Price - Batch Input Price)
+÷ 1,000,000
+
+Batch Output Savings =
+Eligible Batch Output Tokens
+× (Standard Output Price - Batch Output Price)
+÷ 1,000,000
+
 Batch Savings =
 Batch Input Savings + Batch Output Savings
 ```
 
-Batch savings are calculated only when valid batch input and output rates are configured.
+Batch savings are calculated only when both batch input and output prices are configured.
 
-### Double-counting prevention
+### DeepSeek peak pricing
+
+The catalog includes separate peak input, output and cached-input fields.
+
+The standard fields represent the recorded off-peak prices. Peak pricing should be applied only when the calculation explicitly selects the peak scenario.
+
+The current catalog does not itself provide automatic real-time scheduling or peak-period detection.
+
+---
+
+## 4. Optimization Assumptions
+
+Some TokenLens optimization recommendations are based on simulation assumptions rather than guaranteed provider discounts.
+
+### Model routing
+
+- The routing engine evaluates model tiers and workload quality requirements.
+- The current routing assumption sends 70% of eligible easy workload traffic to a cheaper small model.
+- The remaining 30% stays on the original model.
+- Actual quality, latency and reliability must be validated before production routing.
+
+This is an optimization scenario, not a guaranteed production outcome.
+
+### Committed capacity
+
+- Committed capacity is optional.
+- The current calculation uses an assumed flat 20% discount when enabled.
+- This is an illustrative assumption, not a guaranteed provider discount.
+- Actual committed-use pricing depends on provider contracts, model, region and commitment terms.
+
+Reports should clearly identify this as an assumed scenario.
+
+---
+
+## 5. Double-Counting Prevention
+
+TokenLens separates optimization cohorts to avoid calculating savings more than once on the same token usage.
 
 - Batch traffic is excluded from the prompt-caching savings cohort.
 - Cache savings are not calculated when cached pricing is unavailable.
 - Batch savings are not calculated when batch pricing is unavailable.
 - Committed-capacity savings are calculated separately after other optimization levers.
+- Overlapping discounts must not be combined unless the provider's billing rules explicitly allow the combination.
 
 ---
 
-## Known Pricing Limitations
+## 6. Known Pricing Limitations
 
-1. Provider pricing may change without notice.
-2. Cache-write charges are not modeled separately in the current TokenLens cost engine.
-3. Google explicit context-cache storage charges are separate from cached-token read pricing.
-4. Some providers publish cached-input rates but do not publish a separate cache-write rate.
-5. DeepSeek pricing varies by peak and off-peak execution time.
-6. Regional and long-context pricing may differ from the standard rates.
-7. The current model catalog contains some names, IDs and prices that require reconciliation with the official pricing tables. In particular, OpenAI model names and rates must be aligned with the currently published model IDs before those entries are treated as verified.
-8. Catalog values must not be described as verified solely because a provider pricing page exists. The exact model, API surface and rate must match.
+1. Provider prices can change without notice.
+2. Catalog values require periodic reconciliation against exact model IDs and API surfaces.
+3. Cache-write charges are not modeled separately.
+4. Google explicit context-cache storage charges are not included in the current cost calculation.
+5. Some providers publish cached-input rates without a separate cache-write rate.
+6. DeepSeek prices vary between peak and off-peak execution periods.
+7. Regional, long-context and processing-tier pricing may differ from standard rates.
+8. Batch prices are configured only for selected OpenAI and Anthropic models.
+9. The catalog does not configure batch pricing for Google, Mistral, DeepSeek, Together AI or Groq entries.
+10. Groq cached-input prices are not configured in the current catalog.
+11. Together AI hosted model prices should not be assumed to match the original model provider's direct API pricing.
+12. Committed-capacity savings use an assumed 20% discount.
+13. Routing savings use a 70/30 traffic allocation assumption for eligible workloads.
+14. A pricing source URL does not prove that the exact model ID and price have been independently verified.
+15. The catalog's model names and IDs should be checked against provider documentation before production use.
 
-**Maintenance rule:** Whenever a model price changes, update both `src/lib/pricing/model-catalog.ts` and this document. Then run TypeScript checks, automated tests and the production build.
+---
 
-**Final review date:** 2026-12-15
+## 7. Pricing Maintenance Workflow
+
+Whenever a model is added or its pricing changes:
+
+1. Open the provider's official pricing documentation.
+2. Confirm the exact model name and model ID.
+3. Confirm the provider and API surface.
+4. Verify standard input and output rates.
+5. Verify cached-input pricing, where available.
+6. Verify cache-write charges separately, where applicable.
+7. Verify batch input and output rates separately, where applicable.
+8. Check regional, context-length and time-based pricing conditions.
+9. Update `src/lib/pricing/model-catalog.ts`.
+10. Update this `PRICING_SOURCES.md` document.
+11. Run TypeScript checks.
+12. Run automated tests.
+13. Run the production build.
+14. Confirm that the calculator and optimization engine use the updated catalog values.
+
+### Pricing verification checklist
+
+- [ ] Exact model ID confirmed
+- [ ] Provider and API surface confirmed
+- [ ] Standard input price confirmed
+- [ ] Standard output price confirmed
+- [ ] Cached-input price confirmed or marked unavailable
+- [ ] Cache-write price confirmed or marked unavailable
+- [ ] Batch input price confirmed or marked unavailable
+- [ ] Batch output price confirmed or marked unavailable
+- [ ] Peak-hour pricing checked, where applicable
+- [ ] Pricing conditions documented
+- [ ] Model catalog updated
+- [ ] Pricing source document updated
+- [ ] TypeScript check completed
+- [ ] Automated tests completed
+- [ ] Production build completed
+
+---
+
+## 8. Final Review
+
+**Catalog consistency audit:** 2026-12-16
+
+**Catalog file:** `src/lib/pricing/model-catalog.ts`
+
+**Pricing reference document:** `PRICING_SOURCES.md`
+
+**Important:** This document is aligned with the values present in the supplied model catalog. It does not certify that all provider prices are currently accurate or independently verified. Provider-side verification is still required before presenting these values as live or guaranteed pricing.

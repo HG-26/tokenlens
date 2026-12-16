@@ -4,11 +4,13 @@
 
 This document defines how TokenLens groups available LLMs into three capability tiers for workload recommendations:
 
-- **Flagship:** Models intended for the most demanding reasoning, complex coding, and multi-step tasks.
+- **Flagship:** Models assigned to demanding reasoning, complex coding, and multi-step tasks.
 - **Mid-tier:** Models balancing capability, speed, and cost for everyday production workloads.
 - **Small:** Lower-cost models intended for simpler, repetitive, high-volume tasks.
 
 These tiers are recommendation categories, not universal quality rankings. A model's suitability depends on the task, prompt, evaluation criteria, latency requirements, and actual workload data.
+
+TokenLens currently includes **31 model entries across 7 providers**.
 
 ## 2. Tiering Methodology
 
@@ -33,9 +35,9 @@ TokenLens uses the following evidence:
 
 **Source:** https://developers.openai.com/api/docs/models
 
-OpenAI describes Astra as its flagship for demanding work, Sol as a general-purpose model, Terra as an efficient model for visual reasoning, and Luna as an efficient choice for focused high-volume tasks.
+The catalog places Astra in the flagship tier, Sol and Terra in the mid-tier, and Luna and GPT-4.1 mini in the small tier.
 
-The placement of GPT-4.1 mini is based on its smaller-model positioning and cost-oriented use, rather than a direct benchmark comparison with every current model.
+GPT-4.1 mini is an earlier-generation model. Its availability should be verified before production use.
 
 ### 3.2 Anthropic
 
@@ -49,7 +51,7 @@ The placement of GPT-4.1 mini is based on its smaller-model positioning and cost
 - https://platform.claude.com/docs/en/models/overview
 - https://platform.claude.com/docs/en/about-claude/models/choosing-a-model
 
-Anthropic explicitly positions Fable for demanding reasoning, Opus for long-running agentic work, Sonnet for a balance of speed and intelligence, and Haiku for high-volume, latency-sensitive tasks.
+The catalog uses three capability tiers for Anthropic models. These assignments are intended as recommendation categories rather than independently measured performance rankings.
 
 ### 3.3 Google Gemini
 
@@ -64,7 +66,9 @@ Anthropic explicitly positions Fable for demanding reasoning, Opus for long-runn
 - https://docs.cloud.google.com/gemini/platform/models/guides/gemini-3-8-flash
 - https://docs.cloud.google.com/gemini/platform/models/gemini/3-1-flash-lite
 
-Google positions Pro for complex reasoning, Flash as an agentic workhorse, and Flash-Lite for efficient processing.
+The catalog places Pro Preview in the flagship tier, Flash in the mid-tier, and Flash-Lite in the small tier.
+
+Preview model availability and pricing should be checked before production use.
 
 ### 3.4 Mistral
 
@@ -76,8 +80,6 @@ Google positions Pro for complex reasoning, Flash as an agentic workhorse, and F
 
 **Source:** https://docs.mistral.ai/models
 
-Mistral describes Large 4 as its most capable model for agentic coding and cybersecurity. Ministral models are positioned as smaller and more efficient options.
-
 The relative placement of Small 4 and Ministral 3 14B is a catalog-level engineering judgment, not a claim that they have identical benchmark performance.
 
 ### 3.5 DeepSeek
@@ -85,22 +87,25 @@ The relative placement of Small 4 and Ministral 3 14B is a catalog-level enginee
 | Tier | Models | Intended workloads |
 |---|---|---|
 | Flagship | DeepSeek V4 Pro | Complex reasoning and demanding multi-step work |
+| Mid-tier | No model currently assigned | Not represented in the current catalog |
 | Small | DeepSeek V4.1 Flash | High-throughput chat, agents, tool use, and cost-sensitive workloads |
 
 **Sources:**
 - https://api-docs.deepseek.com/updates/
 - https://deepseek.com/en/news/deepseek-v4-1-flash/
 
-DeepSeek's current API lineup does not provide three distinct model sizes for this catalog. V4.1 Flash is described as the smaller model in the family.
+The current TokenLens catalog contains two DeepSeek entries: V4 Pro and V4.1 Flash.
 
 No artificial mid-tier model is added simply to make the provider appear to have three tiers.
 
 ### 3.6 Together AI
 
+Together hosts models developed by different organizations. The following tiers represent TokenLens's classification of the models included in its catalog.
+
 | Tier | Models | Intended workloads |
 |---|---|---|
-| Flagship | Kimi K3.1 Pro, Qwen4 Max, GLM-5.3 | Complex reasoning, advanced coding, multi-step work |
-| Mid-tier | DeepSeek V4.1 Flash, GLM-5.2 | General-purpose reasoning and production workloads |
+| Flagship | GLM-5.3, Kimi K3.1 Pro, Qwen4 Max | Complex reasoning, advanced coding, multi-step work |
+| Mid-tier | DeepSeek V4.1 Flash (Together), GLM-5.2 | General-purpose reasoning and production workloads |
 | Small | Qwen3.8 Flash, MiniMax M3.1 Flash, GLM-5.3 Flash, Qwen3.5 9B | High-volume and cost-sensitive tasks |
 
 **Sources:**
@@ -108,7 +113,7 @@ No artificial mid-tier model is added simply to make the provider appear to have
 - https://www.together.ai/compare
 - https://www.together.ai/pricing
 
-Together hosts models developed by different organizations. The tier placement here is an engineering classification based on model family, published positioning, and intended workload.
+Together hosts models developed by different organizations. The tier placement is an engineering classification based on model family, published positioning, and intended workload.
 
 It is not a claim that every model in one tier performs equally or that all models have been compared using the same benchmark.
 
@@ -123,6 +128,8 @@ It is not a claim that every model in one tier performs equally or that all mode
 **Source:** https://console.groq.com/docs/models
 
 Groq provides hosted inference for models developed by other organizations. The tiers represent the model choices in TokenLens, not a proprietary Groq model-quality ranking.
+
+The Qwen 3.8 27B entry is marked as a preview model in the catalog. Availability may change.
 
 ## 4. Task-Specific Quality Requirements
 
@@ -176,6 +183,7 @@ The following decisions are explicit assumptions in TokenLens:
 5. RAG quality depends on retrieval quality, context construction, and answer generation—not only the model.
 6. Agentic performance depends on tool reliability, prompt design, context management, and the number of reasoning steps.
 7. The cheapest model is not automatically the best choice if it causes more retries, corrections, or failed requests.
+8. A provider may have no model assigned to a particular tier. TokenLens does not invent catalog entries to fill tier gaps.
 
 ## 7. Benchmark and Evaluation Strategy
 
@@ -204,6 +212,7 @@ A lower-cost model should replace the current model only when it meets the team'
 - Preview models may change before general availability.
 - TokenLens does not guarantee that a tier assignment predicts performance on a specific customer's data.
 - The current tiering system is deterministic and rule-based; it does not independently execute model evaluations.
+- The catalog's tier assignments describe the models currently included in TokenLens, not every model offered by each provider.
 
 **Future improvement:** Add customer-specific evaluation datasets and measured quality scores so recommendations can move from general model-family heuristics to workload-specific evidence.
 
@@ -225,4 +234,4 @@ npm test
 npm run build
 ```
 
-**Last reviewed:** December 15, 2026
+**Last reviewed:** December 16, 2026

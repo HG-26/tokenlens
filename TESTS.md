@@ -4,7 +4,9 @@
 
 TokenLens uses **Vitest** for automated unit testing. The test suite verifies cost calculations, optimization logic, model routing, combined optimization, committed capacity discounts, budget calculations, and AI intake output validation.
 
-Run all tests using:
+The application also includes additional features such as CSV import, an embeddable calculator, and a public launch page. These features require additional manual or integration testing.
+
+Run all automated tests using:
 
 ```bash
 npm test
@@ -58,20 +60,50 @@ npm run test:watch
 ### Budget Security
 - Tests daily LLM budget calculations and budget limit handling.
 
-## 4. Test Results
+## 4. Additional Feature Verification
 
-**Latest local test run:**
+The following features should also be checked manually through the application.
 
-- Test files passed: 6
-- Total tests passed: 43
+### CSV Usage Import
+- Verify that supported provider CSV files can be uploaded.
+- Check automatic workload field detection and mapping.
+- Verify imported workloads appear in the workload builder.
+- Check validation warnings for missing or unsupported data.
+
+### Embeddable Cost Calculator
+- Verify the calculator is accessible at `/embed`.
+- Test provider and model selection.
+- Enter different request and token volumes.
+- Verify current cost, optimized cost, and estimated savings are displayed.
+- Test light and dark themes.
+- Verify generated iframe code can be copied.
+- Test the iframe on the separate demo HTML page.
+- Verify embedded mode hides the embed code generator.
+
+### Launch Page
+- Verify the public `/launch` page loads.
+- Check the X/Twitter thread, LinkedIn post, and blog post.
+- Verify each Copy button copies the correct content.
+- Check that the website URL reflects the current domain.
+
+## 5. Test Results
+
+**Latest recorded local automated test run:**
+
+- Test files passed: 7
+- Total tests passed: 73
 - Failed test files: 0
 - Failed tests: 0
 
-All 43 automated tests passed using `npm test`.
+All 73 automated tests passed in the recorded run using `npm test`.
 
-## 5. Limitations
+These results represent the automated unit test suite, not the additional manual feature checks.
 
-- These are primarily unit tests; they do not represent complete end-to-end browser testing.
+## 6. Limitations
+
+- The automated suite primarily covers unit-level business logic.
+- Complete end-to-end browser testing is not included in the recorded test results.
+- CSV import and embeddable widget workflows require additional integration testing.
 - External provider pricing accuracy depends on the maintained model catalog and official pricing sources.
 - Live integrations with OpenAI, Supabase, Redis, and Resend are not fully covered by these unit tests.
 - Passing unit tests does not guarantee production performance or availability.
