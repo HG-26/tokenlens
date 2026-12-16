@@ -1,20 +1,35 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import EmbedWidget from "@/components/embed/EmbedWidget";
+
+function subscribeToLocation(callback: () => void) {
+  window.addEventListener("popstate", callback);
+  return () => window.removeEventListener("popstate", callback);
+}
+
+function getLocation() {
+  return window.location.href;
+}
+
+function getServerLocation() {
+  return "";
+}
 
 export default function EmbedPage() {
   const [showCode, setShowCode] = useState(false);
-  const [isEmbedded, setIsEmbedded] = useState(false);
-  const [origin, setOrigin] = useState("");
 
-  useEffect(() => {
-    setOrigin(window.location.origin);
+  const location = useSyncExternalStore(
+    subscribeToLocation,
+    getLocation,
+    getServerLocation
+  );
 
-    const params = new URLSearchParams(window.location.search);
-    setIsEmbedded(params.get("widget") === "true");
-  }, []);
+  const origin = location ? new URL(location).origin : "";
+  const isEmbedded = location
+    ? new URLSearchParams(new URL(location).search).get("widget") === "true"
+    : false;
 
   const embedCode = `<iframe
   src="${origin}/embed?widget=true"

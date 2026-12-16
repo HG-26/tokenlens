@@ -70,8 +70,7 @@ function scaleWorkload(
   workload: WorkloadLine,
   share: number,
   modelId: string,
-  provider: string
-): WorkloadLine {
+ ): WorkloadLine {
   const model = getModelById(modelId);
 
   if (!model) {
@@ -143,14 +142,12 @@ export function calculateCombinedOptimization(
         workload,
         routedShare,
         selectedModel.id,
-        selectedModel.provider
       );
 
       const retainedWorkload = scaleWorkload(
         workload,
         retainedShare,
         originalModel.id,
-        originalModel.provider
       );
 
       const routedBaselineCost = getBaselineCost(

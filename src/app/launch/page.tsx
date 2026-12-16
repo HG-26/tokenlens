@@ -1,16 +1,29 @@
-
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 
+function subscribeToLocation(callback: () => void) {
+  window.addEventListener("popstate", callback);
+  return () => window.removeEventListener("popstate", callback);
+}
+
+function getSiteUrl() {
+  return window.location.origin;
+}
+
+function getServerSiteUrl() {
+  return "https://your-domain.com";
+}
+
 export default function LaunchPage() {
-  const [siteUrl, setSiteUrl] = useState("https://your-domain.com");
   const [copied, setCopied] = useState("");
 
-  useEffect(() => {
-    setSiteUrl(window.location.origin);
-  }, []);
+  const siteUrl = useSyncExternalStore(
+    subscribeToLocation,
+    getSiteUrl,
+    getServerSiteUrl
+  );
 
   const launchContent = [
     {
@@ -152,7 +165,9 @@ Feedback and suggestions are always welcome.`,
         </header>
 
         <div className="mb-8 rounded-xl border border-slate-800 bg-slate-900 p-4">
-          <p className="text-sm text-slate-400">Website URL used in your drafts</p>
+          <p className="text-sm text-slate-400">
+            Website URL used in your drafts
+          </p>
           <p className="mt-1 break-all font-medium text-cyan-400">
             {siteUrl}
           </p>
