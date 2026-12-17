@@ -11,7 +11,7 @@ Three conversations were conducted with professionals working in technology role
 ## Conversation 1 — Shobhit Goel
 
 **Role:** DevOps Engineer  
-**Company:** Mimo Systems  
+**Company:** Mismo Systems  
 **Company stage:** Not disclosed  
 **Approximate monthly LLM spend:** Not available — the participant did not have access to exact organizational spending figures.
 
