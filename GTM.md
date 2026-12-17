@@ -114,7 +114,7 @@ An activated user must complete at least one core workflow: creating a workload,
 Week 1 is successful if 10 users complete a meaningful workflow and five provide useful feedback.
 
 If visitors do not activate, improve onboarding. If users activate but do not return, investigate ongoing product value.
-
+ 
 ## 7. Core GTM Principle
 
 Do not position TokenLens as another generic AI tool. Focus on one engineering problem:
