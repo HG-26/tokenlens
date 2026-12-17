@@ -18,7 +18,7 @@ Add at least three screenshots of the working application.
 |---|---|
 | Main Dashboard | `public/screenshots/dashboard.png` |
 | Workload Analysis / Results | `public/screenshots/results.png` |
-| Embeddable Calculator | `public/screenshots/workload.png` |
+| Workload UI | `public/screenshots/workload.png` |
 
 
 ## Features
